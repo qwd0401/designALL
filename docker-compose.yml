@@ -1,0 +1,16 @@
+version: '3.8'
+
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: combined
+    ports:
+      - "80:80"
+      - "8001:8001"
+    environment:
+      - PYTHONPATH=/app
+    volumes:
+      - ./backend:/app/backend
+      - ./image_gen_agent:/app/image_gen_agent

@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="/vite.svg" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>AI 图片生成器</title>
+    <script>
+      // 动态设置 base URL，解决相对路径问题
+      (function() {
+        var path = window.location.pathname;
+        var base = path.substring(0, path.lastIndexOf('/') + 1);
+        if (base && base !== '/') {
+          document.write('<base href="' + base + '">');
+        }
+      })();
+    </script>
+  </head>
+  <body>
+    <div id="app"></div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

@@ -1,0 +1,54 @@
+import type { SessionResponse } from '../types'
+
+// 开发环境用本地地址，生产环境用相对路径（通过 nginx 代理）
+const API_BASE = import.meta.env.DEV ? 'http://localhost:8001' : ''
+
+export const api = {
+  async createSession(): Promise<SessionResponse> {
+    const res = await fetch(`${API_BASE}/api/sessions`, { method: 'POST' })
+    return res.json()
+  },
+
+  async processInput(sessionId: string, text: string): Promise<SessionResponse> {
+    const res = await fetch(`${API_BASE}/api/sessions/${sessionId}/input`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text })
+    })
+    return res.json()
+  },
+
+  async submitClarification(sessionId: string, answers: Record<string, string>): Promise<SessionResponse> {
+    const res = await fetch(`${API_BASE}/api/sessions/${sessionId}/clarify`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ answers })
+    })
+    return res.json()
+  },
+
+  async modifyIntent(sessionId: string, modifications: Record<string, string>): Promise<SessionResponse> {
+    const res = await fetch(`${API_BASE}/api/sessions/${sessionId}/modify`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ modifications })
+    })
+    return res.json()
+  },
+
+  async generate(sessionId: string): Promise<SessionResponse> {
+    const res = await fetch(`${API_BASE}/api/sessions/${sessionId}/generate`, {
+      method: 'POST'
+    })
+    return res.json()
+  },
+
+  async deleteSession(sessionId: string): Promise<void> {
+    await fetch(`${API_BASE}/api/sessions/${sessionId}`, { method: 'DELETE' })
+  },
+
+  async getSuggestions(): Promise<{ prompts: string[] }> {
+    const res = await fetch(`${API_BASE}/api/prompts/suggestions`)
+    return res.json()
+  }
+}

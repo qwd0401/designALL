@@ -1,0 +1,16 @@
+{
+  "name": "9901",
+  "version": "1.0.0",
+  "description": "一个通用的文本到图像生成代理，支持用户意图澄清和多种 API 后端。",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "dependencies": {
+    "playwright": "^1.59.1"
+  }
+}

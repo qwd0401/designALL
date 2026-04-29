@@ -1,0 +1,41 @@
+from pydantic import BaseModel
+from typing import Optional, List, Dict, Any
+from enum import Enum
+
+
+class AgentStateEnum(str, Enum):
+    INIT = "INIT"
+    CLARIFYING = "CLARIFYING"
+    CONFIRMED = "CONFIRMED"
+    GENERATING = "GENERATING"
+    DONE = "DONE"
+    ERROR = "ERROR"
+
+
+class ClarificationQuestion(BaseModel):
+    dimension: str
+    question: str
+    options: Optional[List[str]] = None
+
+
+class SessionResponse(BaseModel):
+    session_id: str
+    state: AgentStateEnum
+    action: Optional[str] = None
+    message: Optional[str] = None
+    questions: Optional[List[ClarificationQuestion]] = None
+    preview_prompt: Optional[str] = None
+    image_url: Optional[str] = None
+    error: Optional[str] = None
+
+
+class ProcessInputRequest(BaseModel):
+    text: str
+
+
+class ClarifyRequest(BaseModel):
+    answers: Dict[str, str]
+
+
+class ModifyRequest(BaseModel):
+    modifications: Dict[str, str]

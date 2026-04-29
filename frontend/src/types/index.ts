@@ -1,0 +1,28 @@
+export interface ClarificationQuestion {
+  dimension: string
+  question: string
+  options?: string[]
+}
+
+export type FlowState = 'INIT' | 'CLARIFYING' | 'CONFIRMED' | 'GENERATING' | 'DONE' | 'ERROR'
+
+export interface AgentState {
+  sessionId: string | null
+  flowState: FlowState
+  questions: ClarificationQuestion[]
+  previewPrompt: string
+  imageUrl: string | null
+  error: string | null
+  isLoading: boolean
+}
+
+export interface SessionResponse {
+  session_id: string
+  state: string
+  action?: string
+  message?: string
+  questions?: ClarificationQuestion[]
+  preview_prompt?: string
+  image_url?: string
+  error?: string
+}
