@@ -1,9 +1,10 @@
-import { reactive, ref } from 'vue'
+import { reactive, ref, watch } from 'vue'
 import type { Ref } from 'vue'
 import { api } from '../services/api'
 import { historyService } from '../services/history'
 import { useSettings } from '../services/settings'
 import { useAnalytics } from '../services/analytics'
+import { useSessionPersistence } from './useSessionPersistence'
 import type { AgentState, VariantImage, HistoryItem, RemixStyleOption, StyleOption } from '../types'
 
 const initialState: AgentState = {
@@ -67,6 +68,36 @@ export function useAgent(): UseAgentReturn {
   const state = reactive<AgentState>({ ...initialState })
   let ws: WebSocket | null = null
   const { trackGeneration, trackFeatureUse } = useAnalytics()
+  const { persistSession, loadPersistedSession, clearPersistedSession, shouldRestoreSession } = useSessionPersistence()
+
+  // Auto-persist session state on changes
+  watch(
+    () => ({
+      sessionId: state.sessionId,
+      flowState: state.flowState,
+      imageUrl: state.imageUrl,
+      previewPrompt: state.previewPrompt
+    }),
+    (newState) => {
+      if (newState.sessionId && newState.flowState !== 'INIT') {
+        persistSession(newState)
+      }
+    },
+    { deep: true }
+  )
+
+  // Restore session on initialization
+  function restoreSession() {
+    if (shouldRestoreSession()) {
+      const persisted = loadPersistedSession()
+      if (persisted) {
+        Object.assign(state, persisted)
+      }
+    }
+  }
+
+  // Call restore on first use
+  restoreSession()
 
   async function createSession() {
     state.isLoading = true
@@ -228,6 +259,7 @@ export function useAgent(): UseAgentReturn {
     variants.value = []
     showVariants.value = false
     isGeneratingVariants.value = false
+    clearPersistedSession()
   }
 
   function selectFromHistory(item: HistoryItem) {
