@@ -2,6 +2,40 @@
   "project": "AI Image Generator",
   "branchName": "ralph/enhancements",
   "description": "AI Image Generator with smart intent clarification and GPT-Image-2 generation",
+  "version": "3.0",
+  "completedFeatures": [
+    "Prompt templates library with 11 templates",
+    "Image variant generation with gallery",
+    "Generation history with localStorage persistence",
+    "Batch generation support (1-4 images)",
+    "Export and share functionality",
+    "Keyboard shortcuts with help dialog",
+    "Image comparison view (before/after)",
+    "Prompt autocomplete with suggestions",
+    "Prompt enhancement feature"
+  ],
+  "phases": [
+    {
+      "name": "Phase 1 - Core Functionality",
+      "description": "Essential features for MVP",
+      "status": "completed"
+    },
+    {
+      "name": "Phase 2 - Enhanced UX",
+      "description": "Productivity and usability improvements",
+      "status": "completed"
+    },
+    {
+      "name": "Phase 3 - Advanced Features",
+      "description": "Power user features and polish",
+      "status": "completed"
+    },
+    {
+      "name": "Phase 4 - Integration & AI Features",
+      "description": "Wire existing components and add prompt/image-level AI features",
+      "status": "in-progress"
+    }
+  ],
   "userStories": [
     {
       "id": "US-001",
@@ -15,7 +49,9 @@
         "Typecheck passes"
       ],
       "priority": 1,
+      "phase": "Phase 1 - Core Functionality",
       "passes": true,
+      "completedAt": "2026-04-30",
       "notes": "Implemented - 11 templates available, backend API complete, frontend integration done, TypeScript errors fixed"
     },
     {
@@ -31,8 +67,10 @@
         "Verify in browser using dev-browser skill"
       ],
       "priority": 2,
-      "passes": false,
-      "notes": ""
+      "phase": "Phase 1 - Core Functionality",
+      "passes": true,
+      "completedAt": "2026-04-30",
+      "notes": "Implemented - VariantGallery component created, parallel generation working"
     },
     {
       "id": "US-003",
@@ -49,8 +87,10 @@
         "Verify in browser using dev-browser skill"
       ],
       "priority": 3,
-      "passes": false,
-      "notes": ""
+      "phase": "Phase 1 - Core Functionality",
+      "passes": true,
+      "completedAt": "2026-04-30",
+      "notes": "Implemented - HistoryView component, localStorage persistence, clear history function"
     },
     {
       "id": "US-004",
@@ -66,8 +106,10 @@
         "Verify in browser using dev-browser skill"
       ],
       "priority": 4,
-      "passes": false,
-      "notes": ""
+      "phase": "Phase 2 - Enhanced UX",
+      "passes": true,
+      "completedAt": "2026-04-30",
+      "notes": "Implemented - BatchView component, parallel generation, grid layout"
     },
     {
       "id": "US-005",
@@ -83,8 +125,358 @@
         "Verify in browser using dev-browser skill"
       ],
       "priority": 5,
+      "phase": "Phase 2 - Enhanced UX",
+      "passes": true,
+      "completedAt": "2026-04-30",
+      "notes": "Implemented - Share via Web Share API, copy to clipboard, Twitter share"
+    },
+    {
+      "id": "US-006",
+      "title": "Add keyboard shortcuts and help dialog",
+      "description": "As a power user, I want keyboard shortcuts for common actions and a help dialog to reference them.",
+      "acceptanceCriteria": [
+        "Implement keyboard shortcuts: N (new), R (regenerate), D (download), ? (help)",
+        "Create KeyboardShortcutsHelp component with modal dialog",
+        "Add useKeyboardShortcuts composable for shortcut management",
+        "Press ? to toggle help dialog",
+        "Press Escape to close dialog",
+        "Typecheck passes",
+        "Verify in browser using dev-browser skill"
+      ],
+      "priority": 6,
+      "phase": "Phase 2 - Enhanced UX",
+      "passes": true,
+      "completedAt": "2026-04-30",
+      "notes": "Implemented - KeyboardShortcutsHelp component, useKeyboardShortcuts composable, all shortcuts working"
+    },
+    {
+      "id": "US-007",
+      "title": "Add image comparison view",
+      "description": "As a user, I want to compare two images side-by-side or with a slider to see differences.",
+      "acceptanceCriteria": [
+        "Create ImageCompare component with before/after slider",
+        "Support side-by-side and overlay comparison modes",
+        "Draggable slider handle with smooth performance",
+        "Works with any two images (original vs variant, etc.)",
+        "Responsive design for mobile and desktop",
+        "Typecheck passes",
+        "Verify in browser using dev-browser skill"
+      ],
+      "priority": 7,
+      "phase": "Phase 3 - Advanced Features",
+      "passes": true,
+      "completedAt": "2026-04-30",
+      "notes": "Implemented - ImageCompare component with slider, side-by-side mode, responsive design"
+    },
+    {
+      "id": "US-008",
+      "title": "Add prompt autocomplete and suggestions",
+      "description": "As a user, I want autocomplete suggestions while typing prompts to help me write better descriptions.",
+      "acceptanceCriteria": [
+        "Create PromptAutocomplete component with suggestion dropdown",
+        "Suggest based on common art styles, subjects, lighting terms",
+        "Keyboard navigation: Arrow keys to select, Enter to confirm",
+        "Suggestions filter as user types",
+        "Show max 5 suggestions at a time",
+        "Typecheck passes",
+        "Verify in browser using dev-browser skill"
+      ],
+      "priority": 8,
+      "phase": "Phase 3 - Advanced Features",
+      "passes": true,
+      "completedAt": "2026-04-30",
+      "notes": "Implemented - PromptAutocomplete component with keyboard navigation, suggestion filtering"
+    },
+    {
+      "id": "US-009",
+      "title": "Add prompt enhancement feature",
+      "description": "As a user, I want to enhance my simple prompts with AI to get better, more detailed image descriptions.",
+      "acceptanceCriteria": [
+        "Add 'Enhance Prompt' button next to input field",
+        "Use LLM to expand simple prompts into detailed descriptions",
+        "Show loading state during enhancement",
+        "Allow user to accept or reject enhanced prompt",
+        "Preserve original prompt in history",
+        "Typecheck passes",
+        "Verify in browser using dev-browser skill"
+      ],
+      "priority": 9,
+      "phase": "Phase 3 - Advanced Features",
+      "passes": true,
+      "completedAt": "2026-04-30",
+      "notes": "Implemented - Prompt enhancement via LinkAPI, acceptance/reject flow"
+    },
+    {
+      "id": "US-010",
+      "title": "Wire keyboard shortcuts into main view",
+      "description": "As a user, I want keyboard shortcuts to work in the main view so I can use N/R/D/Z/H/T/? keys for quick actions.",
+      "acceptanceCriteria": [
+        "Import useImageGeneratorShortcuts and KeyboardShortcutsHelp into ImageGeneratorView",
+        "N key resets to INIT state in DONE state",
+        "R key triggers regenerate in DONE state",
+        "D key downloads current image in DONE state",
+        "H key toggles history panel",
+        "Shift+? shows shortcuts help modal",
+        "Shortcuts do not fire when typing in text inputs",
+        "Typecheck passes"
+      ],
+      "priority": 10,
+      "phase": "Phase 4 - Integration & AI Features",
+      "passes": true,
+      "completedAt": "2026-05-01",
+      "notes": "Implemented - useKeyboardShortcuts composable wired into ImageGeneratorView, N/R/D/H shortcuts with input focus guard, KeyboardShortcutsHelp modal integrated"
+    },
+    {
+      "id": "US-011",
+      "title": "Wire PromptAutocomplete into TextInputForm",
+      "description": "As a user, I want inline autocomplete suggestions while typing my prompt to help me write better descriptions faster.",
+      "acceptanceCriteria": [
+        "Replace TextArea with PromptAutocomplete in TextInputForm",
+        "Typing shows inline autocomplete suggestions",
+        "Arrow keys navigate suggestions, Enter selects, Escape dismisses",
+        "Typing 2+ characters filters the suggestion list",
+        "Submitting (Enter with no selection) fires form submit",
+        "Example tags below input still work as quick-fill buttons",
+        "Typecheck passes"
+      ],
+      "priority": 11,
+      "phase": "Phase 4 - Integration & AI Features",
+      "passes": true,
+      "completedAt": "2026-05-01",
+      "notes": "Implemented - TextArea replaced with PromptAutocomplete in TextInputForm, inline suggestions with keyboard navigation"
+    },
+    {
+      "id": "US-012",
+      "title": "Wire enhance prompt button into TextInputForm",
+      "description": "As a user, I want an AI button to enhance my simple prompts into more detailed descriptions.",
+      "acceptanceCriteria": [
+        "Add 'AI 优化提示词' button visible when text is non-empty",
+        "Clicking calls api.enhancePrompt() with loading spinner",
+        "On success, text area content replaced with enhanced prompt",
+        "Suggestion chips appear below, clicking one replaces text",
+        "On error, non-blocking message appears, original text preserved",
+        "Button disabled during loading",
+        "Typecheck passes"
+      ],
+      "priority": 12,
+      "phase": "Phase 4 - Integration & AI Features",
+      "passes": true,
+      "completedAt": "2026-05-01",
+      "notes": "Implemented - AI enhance prompt button with loading state, enhanced suggestions chips"
+    },
+    {
+      "id": "US-013",
+      "title": "Wire BatchView into main flow",
+      "description": "As a user, I want to batch generate multiple images and view them in a grid to choose the best one.",
+      "acceptanceCriteria": [
+        "Add '批量生成' button in DONE state image display",
+        "Clicking calls batch generate API (4 images in parallel)",
+        "Loading state shows while images generate",
+        "BatchView renders in 2x2 grid with zoom, select, download",
+        "Selecting an image sets it as current and closes batch view",
+        "Typecheck passes"
+      ],
+      "priority": 13,
+      "phase": "Phase 4 - Integration & AI Features",
+      "passes": true,
+      "completedAt": "2026-05-01",
+      "notes": "Implemented - BatchView wired into ImageGeneratorView, generateBatch button in ImageDisplay"
+    },
+    {
+      "id": "US-014",
+      "title": "Wire ImageCompare for variant comparison",
+      "description": "As a user, I want to compare my original image with a variant or batch image using a before/after slider.",
+      "acceptanceCriteria": [
+        "Track previousImageUrl in useAgent state when selecting variants/batch images",
+        "Add '对比' button in image display header (only when previous image exists)",
+        "Clicking opens ImageCompare modal with before/after slider",
+        "Slider can be dragged to reveal either image",
+        "Compare button does not appear on first generation",
+        "Typecheck passes"
+      ],
+      "priority": 14,
+      "phase": "Phase 4 - Integration & AI Features",
+      "passes": true,
+      "completedAt": "2026-05-01",
+      "notes": "Implemented - previousImageUrl tracked in useAgent, compare button in ImageDisplay header, ImageCompare modal with slider"
+    },
+    {
+      "id": "US-015",
+      "title": "Wire ImageEditor into post-generation flow",
+      "description": "As a user, I want to edit my generated images with rotation, filters, and adjustments.",
+      "acceptanceCriteria": [
+        "Add '编辑图片' button in DONE state image display",
+        "Clicking opens full-screen canvas editor with current image",
+        "Rotation, scale, flip, filters, presets all functional",
+        "Undo/redo works within editor session",
+        "Save replaces displayed image with edited version",
+        "Cancel closes editor without changes",
+        "Typecheck passes"
+      ],
+      "priority": 15,
+      "phase": "Phase 4 - Integration & AI Features",
+      "passes": true,
+      "completedAt": "2026-05-01",
+      "notes": "Implemented - ImageEditor wired into ImageGeneratorView, edit button in ImageDisplay, save replaces displayed image"
+    },
+    {
+      "id": "US-016",
+      "title": "Prompt remix / style variations",
+      "description": "As a user, I want to remix my prompt with different style variations to explore creative alternatives.",
+      "acceptanceCriteria": [
+        "Add POST /api/sessions/{id}/remix backend endpoint",
+        "LLM generates 3-4 style variation prompts from current intent",
+        "Add '风格混搭' button in DONE state",
+        "Clicking shows style variation options as chips",
+        "Selecting an option generates a new image with that style",
+        "Typecheck passes"
+      ],
+      "priority": 16,
+      "phase": "Phase 4 - Integration & AI Features",
+      "passes": true,
+      "completedAt": "2026-05-01",
+      "notes": "Implemented - Backend remix endpoint with LLM style generation, frontend remix panel with style chips, generates new image with selected style"
+    },
+    {
+      "id": "US-017",
+      "title": "Prompt history favorites and search",
+      "description": "As a user, I want to favorite and search my generation history to quickly find and reuse past prompts.",
+      "acceptanceCriteria": [
+        "HistoryItem type adds favorite boolean field",
+        "Add toggleFavorite and searchHistory methods to historyService",
+        "HistoryView shows search input at top",
+        "Star/favorite toggle on each history item",
+        "Filter toggle to show only favorites",
+        "Favorited items persist across sessions (localStorage)",
+        "Typecheck passes"
+      ],
+      "priority": 17,
+      "phase": "Phase 4 - Integration & AI Features",
+      "passes": true,
+      "completedAt": "2026-05-01",
+      "notes": "Implemented - HistoryItem.isFavorite field, toggleFavorite/searchHistory in historyService, search input and favorites filter in HistoryView"
+    },
+    {
+      "id": "US-018",
+      "title": "Negative prompt UI",
+      "description": "As a user, I want to specify negative prompts (things to avoid) to get better image results.",
+      "acceptanceCriteria": [
+        "Add collapsible '高级选项' section in TextInputForm",
+        "Text area for negative prompt input",
+        "Negative prompt passed to generation API",
+        "Default negative prompts from PromptBuilder still applied",
+        "Advanced section collapsed by default",
+        "Typecheck passes"
+      ],
+      "priority": 18,
+      "phase": "Phase 4 - Integration & AI Features",
+      "passes": true,
+      "completedAt": "2026-05-01",
+      "notes": "Implemented - Collapsible '高级选项' in TextInputForm with negative prompt textarea, backend stores and prepends user negative prompt to defaults"
+    },
+    {
+      "id": "US-019",
+      "title": "API multimodal support investigation",
+      "description": "Spike to determine whether LinkAPI supports multimodal messages (image + text) for image editing features.",
+      "acceptanceCriteria": [
+        "Create test script sending multimodal message to LinkAPI",
+        "Test with base64 data URL and remote image URL",
+        "Document response format and whether edited image is returned",
+        "Document supported content types and size limits",
+        "Clear go/no-go decision for image-based features"
+      ],
+      "priority": 19,
+      "phase": "Phase 4 - Integration & AI Features",
       "passes": false,
       "notes": ""
+    },
+    {
+      "id": "US-020",
+      "title": "AI-powered image editing",
+      "description": "As a user, I want to describe edits to my image in natural language and have AI apply them.",
+      "acceptanceCriteria": [
+        "Add POST /api/sessions/{id}/edit backend endpoint",
+        "Send image + edit instruction as multimodal message",
+        "Add 'AI 编辑' input in ImageDisplay",
+        "Return edited image with before/after comparison",
+        "Error handling for unsupported edits",
+        "Typecheck passes"
+      ],
+      "priority": 20,
+      "phase": "Phase 4 - Integration & AI Features",
+      "passes": false,
+      "notes": "Blocked by US-019 - requires multimodal API support"
+    },
+    {
+      "id": "US-021",
+      "title": "Text-based style transfer",
+      "description": "As a user, I want to apply a target style to my image description to generate styled variations.",
+      "acceptanceCriteria": [
+        "Add POST /api/style-transfer backend endpoint",
+        "LLM merges source description with target style",
+        "Frontend two-step flow: describe source, pick style",
+        "Pre-defined style options available",
+        "Result shown with ImageCompare against original",
+        "Typecheck passes"
+      ],
+      "priority": 21,
+      "phase": "Phase 4 - Integration & AI Features",
+      "passes": false,
+      "notes": "Fallback if US-019 confirms multimodal is not supported"
+    },
+    {
+      "id": "US-022",
+      "title": "Custom fine-tuning interface",
+      "description": "As a user, I want to upload reference images and have the system learn my style for future generations.",
+      "acceptanceCriteria": [
+        "User can upload 3-10 reference images",
+        "System generates style description from images via LLM",
+        "Style description auto-prepended to future prompts",
+        "User can enable/disable custom style",
+        "Typecheck passes"
+      ],
+      "priority": 22,
+      "phase": "Phase 4 - Integration & AI Features",
+      "passes": false,
+      "notes": "Deferred - prompt-based style adaptation, not true fine-tuning"
+    }
+  ],
+  "nextPhaseFeatures": [
+    {
+      "title": "Image editing and inpainting",
+      "description": "Allow users to edit generated images with masks and inpainting",
+      "priority": "high",
+      "status": "covered-by-US-020"
+    },
+    {
+      "title": "Style transfer between images",
+      "description": "Apply style from one image to another",
+      "priority": "medium",
+      "status": "covered-by-US-021"
+    },
+    {
+      "title": "Custom model fine-tuning interface",
+      "description": "UI for users to train custom models on their images",
+      "priority": "low",
+      "status": "covered-by-US-022"
+    }
+  ],
+  "technicalDebt": [
+    {
+      "item": "Add comprehensive test coverage for all components",
+      "priority": "high"
+    },
+    {
+      "item": "Implement proper error handling and retry logic",
+      "priority": "high"
+    },
+    {
+      "item": "Add performance monitoring and analytics",
+      "priority": "medium"
+    },
+    {
+      "item": "Optimize image loading and caching",
+      "priority": "medium"
     }
   ]
 }

@@ -31,6 +31,7 @@ class SessionResponse(BaseModel):
 
 class ProcessInputRequest(BaseModel):
     text: str
+    negative_prompt: Optional[str] = None
 
 
 class ClarifyRequest(BaseModel):
@@ -55,3 +56,13 @@ class BatchGenerateResponse(BaseModel):
     image_urls: List[str]
     prompt: str
     count: int
+
+
+class RemixStyleOption(BaseModel):
+    style: str
+    prompt: str
+
+
+class RemixResponse(BaseModel):
+    original_prompt: str
+    options: List[RemixStyleOption]

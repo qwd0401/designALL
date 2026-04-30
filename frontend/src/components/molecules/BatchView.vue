@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { ref } from 'vue'
-import Button from '../atoms/Button.vue'
 import Card from '../atoms/Card.vue'
 import Badge from '../atoms/Badge.vue'
 import TransitionWrapper from '../atoms/TransitionWrapper.vue'
@@ -17,25 +16,8 @@ const emit = defineEmits<{
   downloadAll: []
 }>()
 
-const selectedUrls = ref<Set<string>>(new Set())
 const isZoomed = ref(false)
 const zoomedUrl = ref<string | null>(null)
-
-function toggleSelection(url: string) {
-  if (selectedUrls.value.has(url)) {
-    selectedUrls.value.delete(url)
-  } else {
-    selectedUrls.value.add(url)
-  }
-}
-
-function selectAll() {
-  props.imageUrls.forEach(url => selectedUrls.value.add(url))
-}
-
-function clearSelection() {
-  selectedUrls.value.clear()
-}
 
 function openZoom(url: string) {
   zoomedUrl.value = url
@@ -105,7 +87,6 @@ function handleSelect(url: string) {
             v-for="(url, index) in imageUrls"
             :key="index"
             class="image-item"
-            :class="{ selected: selectedUrls.has(url) }"
             @click="openZoom(url)"
           >
             <img
@@ -129,11 +110,6 @@ function handleSelect(url: string) {
                   </svg>
                 </button>
               </div>
-            </div>
-            <div v-if="selectedUrls.has(url)" class="selected-badge">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <polyline points="20 6 9 17 4 12" />
-              </svg>
             </div>
           </div>
         </div>

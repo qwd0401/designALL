@@ -55,5 +55,30 @@ export const historyService = {
   exportHistory(): string {
     const history = this.getHistory()
     return JSON.stringify(history, null, 2)
+  },
+
+  toggleFavorite(id: string): void {
+    const history = this.getHistory()
+    const updatedHistory = history.map(item =>
+      item.id === id ? { ...item, isFavorite: !item.isFavorite } : item
+    )
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(updatedHistory))
+    } catch {
+      // Ignore storage errors
+    }
+  },
+
+  searchHistory(query: string, favoritesOnly: boolean = false): HistoryItem[] {
+    const history = this.getHistory()
+    let filtered = history
+    if (favoritesOnly) {
+      filtered = filtered.filter(item => item.isFavorite)
+    }
+    if (query.trim()) {
+      const lower = query.toLowerCase()
+      filtered = filtered.filter(item => item.prompt.toLowerCase().includes(lower))
+    }
+    return filtered
   }
 }

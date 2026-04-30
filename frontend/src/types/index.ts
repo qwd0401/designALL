@@ -56,6 +56,7 @@ export interface HistoryItem {
   prompt: string
   imageUrl: string
   timestamp: number
+  isFavorite?: boolean
   parameters?: {
     style?: string
     size?: string
@@ -77,4 +78,14 @@ export interface EnhancePromptResponse {
   original: string
   enhanced: string
   suggestions: string[]
+}
+
+export interface RemixStyleOption {
+  style: string
+  prompt: string
+}
+
+export interface RemixResponse {
+  original_prompt: string
+  options: RemixStyleOption[]
 }

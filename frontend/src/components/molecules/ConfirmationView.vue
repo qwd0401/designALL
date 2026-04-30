@@ -86,58 +86,23 @@ const stats = computed(() => {
         </div>
 
         <div class="actions">
-          <div class="generate-options" :class="{ expanded: showBatchSelector }">
-            <Button
-              size="lg"
-              full-width
-              :loading="isLoading"
-              @click="$emit('batch-generate', batchCount)"
-              <template #default>
-                <span class="btn-content">
-                  <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                    <polygon points="5 3 19 12 5 21 5 3" />
-                  </svg>
-                  生成图片
-                  <span v-if="batchCount > 1" class="count-badge">×{{ batchCount }}</span>
-                </span>
-              </template>
-            </Button>
+          <Button
+            size="lg"
+            full-width
+            :loading="isLoading"
+            @click="$emit('confirm')"
+          >
+            <template #default>
+              <span class="btn-content">
+                <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <polygon points="5 3 19 12 5 21 5 3" />
+                </svg>
+                生成图片
+              </span>
+            </template>
+          </Button>
 
-            <Button
-              variant="secondary"
-              size="sm"
-              @click="toggleBatchSelector"
-            >
-              <template #default>
-                <span class="btn-content">
-                  <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                    <rect x="3" y="3" width="18" height="18" rx="2" ry="2" />
-                    <line x1="12" y1="8" x2="12" y2="16" />
-                    <line x1="8" y1="12" x2="16" y2="12" />
-                  </svg>
-                  {{ showBatchSelector ? '收起' : '批量生成' }}
-                </span>
-              </template>
-            </Button>
-          </div>
-
-          <div v-if="showBatchSelector" class="batch-selector">
-            <label class="batch-label">生成数量</label>
-            <div class="batch-options">
-              <button
-                v-for="n in 4"
-                :key="n"
-                class="batch-option"
-                :class="{ active: batchCount === n }"
-                @click="batchCount = n"
-              >
-                {{ n }}
-              </button>
-            </div>
-            <p class="batch-hint">同时生成 {{ batchCount }} 张图片，可选择最佳结果</p>
-          </div>
-
-          <p v-else class="hint">点击按钮后，AI 将根据描述生成图片</p>
+          <p class="hint">点击按钮后，AI 将根据描述生成图片</p>
         </div>
       </div>
     </Card>

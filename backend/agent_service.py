@@ -20,8 +20,10 @@ class AgentService:
         )
         return self.session_manager.create(agent)
 
-    def process_input(self, session_id: str, text: str) -> SessionResponse:
+    def process_input(self, session_id: str, text: str, negative_prompt: str = None) -> SessionResponse:
         agent = self.session_manager.get(session_id)
+        if negative_prompt:
+            agent.session.intent.details["user_negative_prompt"] = negative_prompt
         result = agent.process_user_input(text)
         return self._format_response(session_id, result, agent.session.state)
 
@@ -37,7 +39,18 @@ class AgentService:
 
     def generate(self, session_id: str) -> SessionResponse:
         agent = self.session_manager.get(session_id)
-        result = agent.confirm_and_generate()
+        # Prepend user negative prompt to default if provided
+        user_neg = agent.session.intent.details.get("user_negative_prompt")
+        if user_neg:
+            default_neg = agent.prompt_builder.build_negative_prompt(agent.session.intent)
+            combined_neg = f"{user_neg}, {default_neg}" if default_neg else user_neg
+            # Monkey-patch the prompt_builder to return combined negative prompt
+            original_build_neg = agent.prompt_builder.build_negative_prompt
+            agent.prompt_builder.build_negative_prompt = lambda intent: combined_neg
+            result = agent.confirm_and_generate()
+            agent.prompt_builder.build_negative_prompt = original_build_neg
+        else:
+            result = agent.confirm_and_generate()
         return self._format_response(session_id, result, agent.session.state)
 
     def _format_response(self, session_id: str, result: Dict, state) -> SessionResponse:

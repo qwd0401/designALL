@@ -8,12 +8,17 @@ import TransitionWrapper from '../atoms/TransitionWrapper.vue'
 const props = defineProps<{
   imageUrl: string
   prompt?: string
+  hasPreviousImage?: boolean
 }>()
 
 const emit = defineEmits<{
   regenerate: []
   newImage: []
   generateVariants: []
+  generateBatch: []
+  compareImages: []
+  editImage: []
+  remixPrompt: []
 }>()
 
 const isLoaded = ref(false)
@@ -149,6 +154,20 @@ async function downloadImage() {
                 <line x1="12" y1="15" x2="12" y2="3" />
               </svg>
             </button>
+            <button v-if="hasPreviousImage" class="icon-btn" title="对比原图" @click="emit('compareImages')">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <rect x="2" y="2" width="20" height="20" rx="2" />
+                <line x1="12" y1="2" x2="12" y2="22" />
+                <path d="M8 6l-2 4 2 4" />
+                <path d="M16 6l2 4-2 4" />
+              </svg>
+            </button>
+            <button class="icon-btn" title="编辑图片" @click="emit('editImage')">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7" />
+                <path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z" />
+              </svg>
+            </button>
             <button class="icon-btn" title="放大查看" @click="toggleZoom">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                 <circle cx="11" cy="11" r="8" />
@@ -205,6 +224,28 @@ async function downloadImage() {
                   <rect x="3" y="14" width="7" height="7" />
                 </svg>
                 生成变体
+              </span>
+            </template>
+          </Button>
+          <Button variant="secondary" size="lg" @click="emit('generateBatch')">
+            <template #default>
+              <span class="btn-content">
+                <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <rect x="2" y="2" width="20" height="20" rx="2" />
+                  <line x1="2" y1="12" x2="22" y2="12" />
+                  <line x1="12" y1="2" x2="12" y2="22" />
+                </svg>
+                批量生成
+              </span>
+            </template>
+          </Button>
+          <Button variant="secondary" size="lg" @click="emit('remixPrompt')">
+            <template #default>
+              <span class="btn-content">
+                <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 11-7.778 7.778 5.5 5.5 0 017.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4" />
+                </svg>
+                风格混搭
               </span>
             </template>
           </Button>

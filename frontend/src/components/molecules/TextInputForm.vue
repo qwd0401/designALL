@@ -2,7 +2,7 @@
 import { ref, computed } from 'vue'
 import Button from '../atoms/Button.vue'
 import Card from '../atoms/Card.vue'
-import TextArea from '../atoms/TextArea.vue'
+import PromptAutocomplete from './PromptAutocomplete.vue'
 import TransitionWrapper from '../atoms/TransitionWrapper.vue'
 import TemplatesGallery from './TemplatesGallery.vue'
 import { api } from '../../services/api'
@@ -12,10 +12,12 @@ const props = defineProps<{
 }>()
 
 const emit = defineEmits<{
-  submit: [text: string]
+  submit: [text: string, negativePrompt?: string]
 }>()
 
 const input = ref('')
+const negativePrompt = ref('')
+const showAdvanced = ref(false)
 
 const defaultPrompts = [
   '一只橘猫在窗台上晒太阳，印象派风格',
@@ -26,6 +28,8 @@ const defaultPrompts = [
 
 const examplePrompts = ref<string[]>(defaultPrompts)
 const suggestionsLoading = ref(false)
+const enhanceLoading = ref(false)
+const enhancedSuggestions = ref<string[]>([])
 
 async function fetchSuggestions() {
   suggestionsLoading.value = true
@@ -41,11 +45,28 @@ const isValid = computed(() => input.value.trim().length > 0)
 
 async function handleSubmit() {
   if (!isValid.value || props.isLoading) return
-  emit('submit', input.value.trim())
+  emit('submit', input.value.trim(), negativePrompt.value.trim() || undefined)
 }
 
 function useExample(prompt: string) {
   input.value = prompt
+}
+
+async function handleEnhance() {
+  if (!isValid.value || enhanceLoading.value) return
+  enhanceLoading.value = true
+  enhancedSuggestions.value = []
+  try {
+    const result = await api.enhancePrompt(input.value.trim())
+    input.value = result.enhanced
+    if (result.suggestions?.length) {
+      enhancedSuggestions.value = result.suggestions
+    }
+  } catch {
+    // Keep original text on error
+  } finally {
+    enhanceLoading.value = false
+  }
 }
 </script>
 
@@ -65,14 +86,87 @@ function useExample(prompt: string) {
           </div>
         </div>
 
-        <TextArea
-          v-model="input"
-          label="图片描述"
-          placeholder="例如：一只橘猫在窗台上晒太阳，印象派风格..."
-          :rows="4"
-          :disabled="isLoading"
-          class="text-area"
-        />
+        <div class="input-section">
+          <label class="input-label">图片描述</label>
+          <PromptAutocomplete
+            v-model="input"
+            :suggestions="examplePrompts"
+            :loading="isLoading"
+            placeholder="例如：一只橘猫在窗台上晒太阳，印象派风格..."
+            @submit="handleSubmit"
+          />
+        </div>
+
+        <div v-if="isValid" class="enhance-section">
+          <button
+            type="button"
+            class="enhance-btn"
+            :disabled="enhanceLoading"
+            @click="handleEnhance"
+          >
+            <svg v-if="!enhanceLoading" class="enhance-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M12 2L15.09 8.26L22 9.27L17 14.14L18.18 21.02L12 17.77L5.82 21.02L7 14.14L2 9.27L8.91 8.26L12 2Z" />
+            </svg>
+            <svg v-else class="enhance-icon spinning" viewBox="0 0 24 24" fill="none">
+              <circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4" opacity="0.25" />
+              <path d="M12 2a10 10 0 0 1 10 10" stroke="currentColor" stroke-width="4" stroke-linecap="round" />
+            </svg>
+            {{ enhanceLoading ? '优化中...' : 'AI 优化提示词' }}
+          </button>
+        </div>
+
+        <!-- Advanced Options -->
+        <div class="advanced-toggle">
+          <button
+            type="button"
+            class="advanced-toggle-btn"
+            @click="showAdvanced = !showAdvanced"
+          >
+            <svg
+              class="toggle-icon"
+              :class="{ rotated: showAdvanced }"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+            >
+              <polyline points="6 9 12 15 18 9" />
+            </svg>
+            高级选项
+          </button>
+        </div>
+
+        <TransitionWrapper v-if="showAdvanced" name="slide-up">
+          <div class="advanced-options">
+            <div class="option-group">
+              <label class="option-label">
+                反向提示词
+                <span class="option-hint">描述不想在图片中出现的元素</span>
+              </label>
+              <textarea
+                v-model="negativePrompt"
+                class="negative-input"
+                placeholder="例如：模糊, 低质量, 水印, 文字, 变形..."
+                rows="2"
+              />
+            </div>
+          </div>
+        </TransitionWrapper>
+
+        <div v-if="enhancedSuggestions.length" class="enhanced-suggestions">
+          <span class="suggestions-label">AI 建议：</span>
+          <div class="suggestion-chips">
+            <button
+              v-for="(suggestion, index) in enhancedSuggestions"
+              :key="index"
+              type="button"
+              class="suggestion-chip"
+              @click="input = suggestion"
+            >
+              {{ suggestion.length > 20 ? suggestion.slice(0, 20) + '...' : suggestion }}
+            </button>
+          </div>
+        </div>
 
         <div class="examples">
           <div class="examples-header">
@@ -188,10 +282,16 @@ function useExample(prompt: string) {
   margin: 0;
 }
 
-.text-area :deep(textarea) {
-  min-height: 120px;
-  font-size: var(--typography-fontSize-base);
-  line-height: 1.7;
+.input-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-2);
+}
+
+.input-label {
+  font-size: var(--typography-fontSize-sm);
+  font-weight: 600;
+  color: var(--colors-neutral-700);
 }
 
 .examples {
@@ -302,6 +402,181 @@ function useExample(prompt: string) {
 .btn-icon {
   width: 18px;
   height: 18px;
+}
+
+.enhance-section {
+  display: flex;
+  justify-content: flex-start;
+}
+
+.advanced-toggle {
+  display: flex;
+}
+
+.advanced-toggle-btn {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-2);
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--colors-neutral-500);
+  font-size: var(--typography-fontSize-sm);
+  cursor: pointer;
+  transition: color var(--animation-duration-fast);
+  font-family: var(--typography-fontFamily-sans);
+}
+
+.advanced-toggle-btn:hover {
+  color: oklch(0.558 0.166 277);
+}
+
+.toggle-icon {
+  width: 16px;
+  height: 16px;
+  transition: transform var(--animation-duration-fast);
+}
+
+.toggle-icon.rotated {
+  transform: rotate(180deg);
+}
+
+.advanced-options {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-4);
+  padding: var(--spacing-4);
+  background: oklch(0.558 0.166 277 / 0.03);
+  border: 1px solid oklch(0.558 0.166 277 / 0.08);
+  border-radius: var(--borders-radius-lg);
+}
+
+.option-group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-2);
+}
+
+.option-label {
+  font-size: var(--typography-fontSize-sm);
+  font-weight: 600;
+  color: var(--colors-neutral-700);
+  display: flex;
+  align-items: baseline;
+  gap: var(--spacing-2);
+}
+
+.option-hint {
+  font-size: var(--typography-fontSize-xs);
+  font-weight: 400;
+  color: var(--colors-neutral-400);
+}
+
+.negative-input {
+  width: 100%;
+  padding: var(--spacing-3);
+  border: 1px solid var(--colors-neutral-200);
+  border-radius: var(--borders-radius-md);
+  background: oklch(1 0 0 / 0.6);
+  font-size: var(--typography-fontSize-sm);
+  line-height: 1.5;
+  color: var(--colors-neutral-700);
+  resize: vertical;
+  outline: none;
+  transition: all var(--animation-duration-fast);
+  font-family: var(--typography-fontFamily-sans);
+}
+
+.negative-input:focus {
+  border-color: oklch(0.558 0.166 277);
+  box-shadow: 0 0 0 2px oklch(0.558 0.166 277 / 0.15);
+}
+
+.negative-input::placeholder {
+  color: var(--colors-neutral-400);
+}
+
+.slide-up-enter-active,
+.slide-up-leave-active {
+  transition: all var(--animation-duration-fast) ease;
+}
+
+.slide-up-enter-from,
+.slide-up-leave-to {
+  opacity: 0;
+  transform: translateY(-8px);
+}
+
+.enhance-btn {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-2);
+  padding: var(--spacing-2) var(--spacing-4);
+  border: 1px solid oklch(0.558 0.166 277 / 0.3);
+  border-radius: var(--borders-radius-full);
+  background: oklch(0.558 0.166 277 / 0.06);
+  color: oklch(0.558 0.166 277);
+  font-size: var(--typography-fontSize-sm);
+  font-weight: 500;
+  cursor: pointer;
+  transition: all var(--animation-duration-fast) var(--animation-easing-smooth);
+  font-family: var(--typography-fontFamily-sans);
+}
+
+.enhance-btn:hover:not(:disabled) {
+  background: oklch(0.558 0.166 277 / 0.12);
+  border-color: oklch(0.558 0.166 277 / 0.5);
+  box-shadow: 0 2px 8px oklch(0.558 0.166 277 / 0.15);
+}
+
+.enhance-btn:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.enhance-icon {
+  width: 16px;
+  height: 16px;
+}
+
+.enhance-icon.spinning {
+  animation: spin 0.7s linear infinite;
+}
+
+.enhanced-suggestions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-2);
+}
+
+.suggestions-label {
+  font-size: var(--typography-fontSize-xs);
+  color: var(--colors-neutral-500);
+  font-weight: 500;
+}
+
+.suggestion-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--spacing-2);
+}
+
+.suggestion-chip {
+  padding: var(--spacing-1) var(--spacing-3);
+  border: 1px solid oklch(0.558 0.166 277 / 0.2);
+  border-radius: var(--borders-radius-full);
+  background: oklch(0.558 0.166 277 / 0.04);
+  color: var(--colors-neutral-600);
+  font-size: var(--typography-fontSize-xs);
+  cursor: pointer;
+  transition: all var(--animation-duration-fast);
+  font-family: var(--typography-fontFamily-sans);
+}
+
+.suggestion-chip:hover {
+  border-color: oklch(0.558 0.166 277);
+  color: oklch(0.558 0.166 277);
+  background: oklch(0.558 0.166 277 / 0.08);
 }
 
 @media (max-width: 640px) {

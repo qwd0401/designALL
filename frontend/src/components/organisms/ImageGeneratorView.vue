@@ -1,19 +1,65 @@
 <script setup lang="ts">
 import { ref } from 'vue'
-import { useAgent, type UseAgentReturn } from '../../composables/useAgent'
+import { useAgent } from '../../composables/useAgent'
+import { useKeyboardShortcuts } from '../../composables/useKeyboardShortcuts'
 import TextInputForm from '../molecules/TextInputForm.vue'
 import ClarificationForm from '../molecules/ClarificationForm.vue'
 import GeneratingView from '../molecules/GeneratingView.vue'
 import ImageDisplay from '../molecules/ImageDisplay.vue'
 import ErrorView from '../molecules/ErrorView.vue'
 import VariantGallery from '../molecules/VariantGallery.vue'
+import BatchView from '../molecules/BatchView.vue'
+import ImageCompare from '../molecules/ImageCompare.vue'
+import ImageEditor from '../molecules/ImageEditor.vue'
 import HistoryView from '../molecules/HistoryView.vue'
+import KeyboardShortcutsHelp from '../molecules/KeyboardShortcutsHelp.vue'
 import TransitionWrapper from '../atoms/TransitionWrapper.vue'
 import type { HistoryItem } from '../../types'
 
-const { state, variants, showVariants, isGeneratingVariants, submitInput, submitClarification, generateVariants, selectVariant, closeVariants, reset, selectFromHistory } = useAgent()
+const { state, variants, showVariants, isGeneratingVariants, batchImageUrls, isBatchGenerating, previousImageUrl, remixOptions, showRemix, submitInput, submitClarification, generateVariants, selectVariant, closeVariants, generateBatch, selectBatchImage, closeBatchView, generateRemix, selectRemixOption, closeRemix, reset, selectFromHistory } = useAgent()
 
 const showHistory = ref(false)
+const showShortcutsHelp = ref(false)
+const showCompare = ref(false)
+const showEditor = ref(false)
+
+function isInputFocused(): boolean {
+  const el = document.activeElement
+  return el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement || el?.getAttribute('contenteditable') === 'true'
+}
+
+function downloadCurrentImage() {
+  if (!state.imageUrl) return
+  const a = document.createElement('a')
+  a.href = state.imageUrl
+  a.download = `ai-image-${Date.now()}.png`
+  document.body.appendChild(a)
+  a.click()
+  document.body.removeChild(a)
+}
+
+useKeyboardShortcuts([
+  {
+    key: 'n',
+    handler: () => { if (state.flowState === 'DONE' && !isInputFocused()) reset() },
+    description: 'New image'
+  },
+  {
+    key: 'r',
+    handler: () => { if (state.flowState === 'DONE' && !isInputFocused()) reset() },
+    description: 'Regenerate'
+  },
+  {
+    key: 'd',
+    handler: () => { if (state.flowState === 'DONE' && !isInputFocused()) downloadCurrentImage() },
+    description: 'Download'
+  },
+  {
+    key: 'h',
+    handler: () => { if (!isInputFocused()) toggleHistory() },
+    description: 'Toggle history'
+  }
+])
 
 function handleHistorySelect(item: HistoryItem) {
   selectFromHistory(item)
@@ -22,6 +68,11 @@ function handleHistorySelect(item: HistoryItem) {
 
 function toggleHistory() {
   showHistory.value = !showHistory.value
+}
+
+function handleEditorSave(dataUrl: string) {
+  state.imageUrl = dataUrl
+  showEditor.value = false
 }
 
 const stepLabels: Record<string, string> = {
@@ -100,7 +151,7 @@ const stepIcons: Record<string, string> = {
           <TextInputForm
             v-if="state.flowState === 'INIT'"
             :is-loading="state.isLoading"
-            @submit="submitInput"
+            @submit="(text, neg) => submitInput(text, neg)"
           />
 
           <ClarificationForm
@@ -121,11 +172,49 @@ const stepIcons: Record<string, string> = {
           />
 
           <ImageDisplay
-            v-else-if="state.flowState === 'DONE'"
+            v-else-if="state.flowState === 'DONE' && !batchImageUrls.length"
             :image-url="state.imageUrl!"
+            :has-previous-image="!!previousImageUrl"
             @regenerate="reset"
             @new-image="reset"
             @generate-variants="generateVariants"
+            @generate-batch="generateBatch(4)"
+            @compare-images="showCompare = true"
+            @edit-image="showEditor = true"
+            @remix-prompt="generateRemix"
+          />
+
+          <!-- Remix Style Options -->
+          <div v-else-if="showRemix && remixOptions.length > 0" class="remix-panel">
+            <div class="remix-header">
+              <h3 class="remix-title">选择风格</h3>
+              <button class="remix-close" @click="closeRemix">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <line x1="18" y1="6" x2="6" y2="18" />
+                  <line x1="6" y1="6" x2="18" y2="18" />
+                </svg>
+              </button>
+            </div>
+            <p class="remix-subtitle">AI 为您的提示词生成了以下风格变体</p>
+            <div class="remix-options">
+              <button
+                v-for="(option, index) in remixOptions"
+                :key="index"
+                class="remix-option"
+                @click="selectRemixOption(option)"
+              >
+                <span class="remix-style">{{ option.style }}</span>
+                <span class="remix-prompt">{{ option.prompt }}</span>
+              </button>
+            </div>
+          </div>
+
+          <BatchView
+            v-else-if="batchImageUrls.length > 0"
+            :image-urls="batchImageUrls"
+            :is-loading="isBatchGenerating"
+            @select="selectBatchImage"
+            @close="closeBatchView"
           />
 
           <ErrorView
@@ -142,6 +231,28 @@ const stepIcons: Record<string, string> = {
       v-if="showHistory"
       @select="handleHistorySelect"
       @close="showHistory = false"
+    />
+
+    <!-- Keyboard Shortcuts Help -->
+    <KeyboardShortcutsHelp v-model="showShortcutsHelp" />
+
+    <!-- Image Compare Modal -->
+    <ImageCompare
+      v-if="showCompare && previousImageUrl && state.imageUrl"
+      :before-image="previousImageUrl"
+      :after-image="state.imageUrl"
+      before-label="原始"
+      after-label="当前"
+      @close="showCompare = false"
+    />
+
+    <!-- Image Editor Modal -->
+    <ImageEditor
+      v-if="state.imageUrl"
+      :image-url="state.imageUrl"
+      :open="showEditor"
+      @save="handleEditorSave"
+      @close="showEditor = false"
     />
   </div>
 </template>
@@ -422,6 +533,113 @@ const stepIcons: Record<string, string> = {
   display: flex;
   flex-direction: column;
   justify-content: center;
+}
+
+.remix-panel {
+  max-width: 640px;
+  margin: 0 auto;
+  background: oklch(1 0 0 / 0.6);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid var(--colors-neutral-200);
+  border-radius: var(--borders-radius-xl);
+  padding: var(--spacing-6);
+  animation: fadeInUp 0.4s var(--animation-easing-smooth);
+}
+
+.remix-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: var(--spacing-2);
+}
+
+.remix-title {
+  font-size: var(--typography-textStyles-h4-fontSize);
+  font-weight: var(--typography-textStyles-h4-fontWeight);
+  color: var(--colors-neutral-900);
+  margin: 0;
+}
+
+.remix-close {
+  width: 36px;
+  height: 36px;
+  border-radius: var(--borders-radius-full);
+  border: 1px solid var(--colors-neutral-200);
+  background: transparent;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: all var(--animation-duration-fast);
+  color: var(--colors-neutral-500);
+}
+
+.remix-close:hover {
+  background: oklch(0.558 0.166 277 / 0.08);
+  color: oklch(0.558 0.166 277);
+}
+
+.remix-close svg {
+  width: 18px;
+  height: 18px;
+}
+
+.remix-subtitle {
+  font-size: var(--typography-fontSize-sm);
+  color: var(--colors-neutral-500);
+  margin: 0 0 var(--spacing-5);
+}
+
+.remix-options {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-3);
+}
+
+.remix-option {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-2);
+  padding: var(--spacing-4);
+  background: oklch(1 0 0 / 0.6);
+  border: 1px solid var(--colors-neutral-200);
+  border-radius: var(--borders-radius-lg);
+  cursor: pointer;
+  text-align: left;
+  transition: all var(--animation-duration-fast) var(--animation-easing-smooth);
+}
+
+.remix-option:hover {
+  border-color: oklch(0.558 0.166 277);
+  background: oklch(0.558 0.166 277 / 0.04);
+  transform: translateY(-2px);
+  box-shadow: 0 4px 16px oklch(0.558 0.166 277 / 0.12);
+}
+
+.remix-style {
+  font-size: var(--typography-fontSize-sm);
+  font-weight: 600;
+  color: oklch(0.558 0.166 277);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.remix-prompt {
+  font-size: var(--typography-fontSize-sm);
+  color: var(--colors-neutral-600);
+  line-height: 1.5;
+}
+
+@keyframes fadeInUp {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 @media (max-width: 640px) {

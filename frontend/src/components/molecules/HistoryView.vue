@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { ref, computed } from 'vue'
 import type { HistoryItem } from '../../types'
 import { historyService } from '../../services/history'
 import Card from '../atoms/Card.vue'
@@ -13,9 +13,21 @@ const emit = defineEmits<{
 
 const history = ref<HistoryItem[]>([])
 const showClearConfirm = ref(false)
+const searchQuery = ref('')
+const showFavoritesOnly = ref(false)
+
+const filteredHistory = computed(() => {
+  return historyService.searchHistory(searchQuery.value, showFavoritesOnly.value)
+})
 
 function loadHistory() {
   history.value = historyService.getHistory()
+}
+
+function toggleFavorite(id: string, event: MouseEvent) {
+  event.stopPropagation()
+  historyService.toggleFavorite(id)
+  loadHistory()
 }
 
 function deleteItem(id: string, event: MouseEvent) {
@@ -108,6 +120,42 @@ loadHistory()
           </div>
         </div>
 
+        <!-- Search and Filter -->
+        <div v-if="history.length > 0" class="search-bar">
+          <div class="search-input-wrapper">
+            <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="11" cy="11" r="8" />
+              <line x1="21" y1="21" x2="16.65" y2="16.65" />
+            </svg>
+            <input
+              v-model="searchQuery"
+              type="text"
+              class="search-input"
+              placeholder="搜索历史记录..."
+            />
+            <button
+              v-if="searchQuery"
+              class="search-clear"
+              @click="searchQuery = ''"
+            >
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <line x1="18" y1="6" x2="6" y2="18" />
+                <line x1="6" y1="6" x2="18" y2="18" />
+              </svg>
+            </button>
+          </div>
+          <button
+            class="filter-btn"
+            :class="{ active: showFavoritesOnly }"
+            title="只看收藏"
+            @click="showFavoritesOnly = !showFavoritesOnly"
+          >
+            <svg viewBox="0 0 24 24" :fill="showFavoritesOnly ? 'currentColor' : 'none'" stroke="currentColor" stroke-width="2">
+              <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
+            </svg>
+          </button>
+        </div>
+
         <div v-if="history.length === 0" class="empty-state">
           <div class="empty-icon">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
@@ -119,9 +167,20 @@ loadHistory()
           <p class="empty-desc">开始生成图片，您的创作历史将显示在这里</p>
         </div>
 
+        <div v-else-if="filteredHistory.length === 0" class="empty-state">
+          <div class="empty-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+              <circle cx="11" cy="11" r="8" />
+              <line x1="21" y1="21" x2="16.65" y2="16.65" />
+            </svg>
+          </div>
+          <h3 class="empty-title">未找到匹配记录</h3>
+          <p class="empty-desc">{{ showFavoritesOnly ? '没有收藏的记录' : '尝试其他搜索关键词' }}</p>
+        </div>
+
         <div v-else class="history-list">
           <TransitionWrapper
-            v-for="item in history"
+            v-for="item in filteredHistory"
             :key="item.id"
             name="fade"
           >
@@ -147,6 +206,16 @@ loadHistory()
                   </span>
                 </div>
               </div>
+              <button
+                class="favorite-btn"
+                :class="{ active: item.isFavorite }"
+                :title="item.isFavorite ? '取消收藏' : '收藏'"
+                @click="toggleFavorite(item.id, $event)"
+              >
+                <svg viewBox="0 0 24 24" :fill="item.isFavorite ? 'currentColor' : 'none'" stroke="currentColor" stroke-width="2">
+                  <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
+                </svg>
+              </button>
               <button
                 class="delete-btn"
                 title="删除此记录"
@@ -322,6 +391,107 @@ loadHistory()
   max-width: 240px;
 }
 
+.search-bar {
+  display: flex;
+  gap: var(--spacing-2);
+  padding: var(--spacing-3) 0;
+  flex-shrink: 0;
+}
+
+.search-input-wrapper {
+  flex: 1;
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.search-icon {
+  position: absolute;
+  left: var(--spacing-3);
+  width: 16px;
+  height: 16px;
+  color: var(--colors-neutral-400);
+  pointer-events: none;
+}
+
+.search-input {
+  width: 100%;
+  padding: var(--spacing-2) var(--spacing-3) var(--spacing-2) var(--spacing-8);
+  border: 1px solid var(--colors-neutral-200);
+  border-radius: var(--borders-radius-md);
+  background: oklch(1 0 0 / 0.6);
+  font-size: var(--typography-fontSize-sm);
+  color: var(--colors-neutral-700);
+  outline: none;
+  transition: all var(--animation-duration-fast);
+}
+
+.search-input:focus {
+  border-color: oklch(0.558 0.166 277);
+  box-shadow: 0 0 0 2px oklch(0.558 0.166 277 / 0.15);
+}
+
+.search-input::placeholder {
+  color: var(--colors-neutral-400);
+}
+
+.search-clear {
+  position: absolute;
+  right: var(--spacing-2);
+  width: 24px;
+  height: 24px;
+  border-radius: var(--borders-radius-full);
+  border: none;
+  background: transparent;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  color: var(--colors-neutral-400);
+  transition: all var(--animation-duration-fast);
+}
+
+.search-clear:hover {
+  background: var(--colors-neutral-100);
+  color: var(--colors-neutral-600);
+}
+
+.search-clear svg {
+  width: 14px;
+  height: 14px;
+}
+
+.filter-btn {
+  width: 36px;
+  height: 36px;
+  border-radius: var(--borders-radius-md);
+  border: 1px solid var(--colors-neutral-200);
+  background: oklch(1 0 0 / 0.5);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: all var(--animation-duration-fast);
+  color: var(--colors-neutral-500);
+  flex-shrink: 0;
+}
+
+.filter-btn:hover {
+  border-color: oklch(0.558 0.166 277);
+  color: oklch(0.558 0.166 277);
+}
+
+.filter-btn.active {
+  background: oklch(0.558 0.166 277);
+  border-color: oklch(0.558 0.166 277);
+  color: white;
+}
+
+.filter-btn svg {
+  width: 16px;
+  height: 16px;
+}
+
 .history-list {
   flex: 1;
   overflow-y: auto;
@@ -450,6 +620,42 @@ loadHistory()
 .item-date svg {
   width: 12px;
   height: 12px;
+}
+
+.favorite-btn {
+  width: 28px;
+  height: 28px;
+  border-radius: var(--borders-radius-md);
+  border: none;
+  background: transparent;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  color: var(--colors-neutral-400);
+  transition: all var(--animation-duration-fast);
+  opacity: 0;
+  position: absolute;
+  top: var(--spacing-2);
+  right: calc(var(--spacing-2) + 32px);
+}
+
+.history-item:hover .favorite-btn {
+  opacity: 1;
+}
+
+.favorite-btn:hover {
+  color: oklch(0.75 0.15 85);
+}
+
+.favorite-btn.active {
+  color: oklch(0.75 0.15 85);
+  opacity: 1;
+}
+
+.favorite-btn svg {
+  width: 14px;
+  height: 14px;
 }
 
 .delete-btn {
@@ -596,6 +802,12 @@ loadHistory()
   }
 
   .delete-btn {
+    opacity: 1;
+    position: static;
+    align-self: flex-start;
+  }
+
+  .favorite-btn {
     opacity: 1;
     position: static;
     align-self: flex-start;

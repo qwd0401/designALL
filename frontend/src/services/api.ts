@@ -1,4 +1,4 @@
-import type { SessionResponse, TemplatesResponse, VariantsResponse, BatchGenerateResponse, EnhancePromptResponse } from '../types'
+import type { SessionResponse, TemplatesResponse, VariantsResponse, BatchGenerateResponse, EnhancePromptResponse, RemixResponse } from '../types'
 
 // 开发环境用本地地址，生产环境用相对路径（通过 nginx 代理）
 const API_BASE = import.meta.env.DEV ? 'http://localhost:8001' : ''
@@ -9,11 +9,11 @@ export const api = {
     return res.json()
   },
 
-  async processInput(sessionId: string, text: string): Promise<SessionResponse> {
+  async processInput(sessionId: string, text: string, negativePrompt?: string): Promise<SessionResponse> {
     const res = await fetch(`${API_BASE}/api/sessions/${sessionId}/input`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ text })
+      body: JSON.stringify({ text, negative_prompt: negativePrompt || undefined })
     })
     return res.json()
   },
@@ -76,6 +76,13 @@ export const api = {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ prompt })
+    })
+    return res.json()
+  },
+
+  async remix(sessionId: string): Promise<RemixResponse> {
+    const res = await fetch(`${API_BASE}/api/sessions/${sessionId}/remix`, {
+      method: 'POST'
     })
     return res.json()
   }

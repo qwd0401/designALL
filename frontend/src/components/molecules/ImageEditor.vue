@@ -43,7 +43,15 @@ const canUndo = computed(() => historyIndex.value > 0)
 const canRedo = computed(() => historyIndex.value < history.value.length - 1)
 
 // Filter presets
-const presets = [
+interface PresetFilters {
+  brightness?: number
+  contrast?: number
+  saturation?: number
+  grayscale?: number
+  sepia?: number
+  blur?: number
+}
+const presets: { name: string; filters: PresetFilters }[] = [
   { name: 'Normal', filters: {} },
   { name: 'Bright', filters: { brightness: 120, contrast: 110 } },
   { name: 'Dark', filters: { brightness: 80, contrast: 120 } },
@@ -204,6 +212,14 @@ function reset() {
 function handleSave() {
   if (!canvas.value) return
   emit('save', canvas.value.toDataURL('image/png'))
+}
+
+function handleMouseDown(_e: MouseEvent) {
+  // Reserved for future drag interactions
+}
+
+function handleTouchStart(_e: TouchEvent) {
+  // Reserved for future drag interactions
 }
 
 onMounted(() => {

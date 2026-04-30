@@ -1,6 +1,6 @@
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
-from .models import ProcessInputRequest, ClarifyRequest, ModifyRequest, SessionResponse, VariantsResponse, VariantImage, BatchGenerateResponse
+from .models import ProcessInputRequest, ClarifyRequest, ModifyRequest, SessionResponse, VariantsResponse, VariantImage, BatchGenerateResponse, RemixResponse, RemixStyleOption
 from .agent_service import AgentService
 from .config import LINK_API_KEY
 from pydantic import BaseModel
@@ -39,7 +39,7 @@ async def create_session():
 @app.post("/api/sessions/{session_id}/input", response_model=SessionResponse)
 async def process_input(session_id: str, request: ProcessInputRequest):
     try:
-        result = agent_service.process_input(session_id, request.text)
+        result = agent_service.process_input(session_id, request.text, request.negative_prompt)
         return result
     except ValueError as e:
         raise HTTPException(status_code=404, detail=str(e))
@@ -203,6 +203,60 @@ async def generate_batch_images(session_id: str, count: int = 4):
     except ValueError as e:
         raise HTTPException(status_code=404, detail=str(e))
     except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@app.post("/api/sessions/{session_id}/remix", response_model=RemixResponse)
+async def remix_prompt(session_id: str):
+    """Generate style variation prompts from the current session's intent."""
+    try:
+        agent = agent_service.session_manager.get(session_id)
+
+        from image_gen_agent.prompt_builder import PromptBuilder
+        prompt_builder = PromptBuilder()
+        base_prompt = prompt_builder.build(agent.session.intent)
+
+        llm = LinkAPILLMClient(api_key=LINK_API_KEY, max_tokens=600, temperature=0.9)
+
+        system_prompt = """You are a creative image prompt stylist. Given a base image prompt, generate 4 distinct style variations.
+Each variation should keep the core subject but apply a different artistic style, mood, or aesthetic.
+
+Respond in this exact JSON format:
+[
+  {"style": "Style Name", "prompt": "the styled prompt here"},
+  {"style": "Style Name", "prompt": "the styled prompt here"},
+  {"style": "Style Name", "prompt": "the styled prompt here"},
+  {"style": "Style Name", "prompt": "the styled prompt here"}
+]
+
+Style categories to draw from: cinematic, anime, watercolor, cyberpunk, minimalist, vintage, fantasy, noir, pop art, impressionist, surreal, pixel art, art deco, gothic, pastel, steampunk.
+Only return the JSON array, nothing else."""
+
+        messages = [
+            LLMMessage(role="system", content=system_prompt),
+            LLMMessage(role="user", content=f"Base prompt: {base_prompt}")
+        ]
+
+        response = llm.chat(messages)
+        content = response.content.strip()
+
+        # Parse JSON from response
+        import json
+        # Try to extract JSON from the response
+        json_start = content.find('[')
+        json_end = content.rfind(']') + 1
+        if json_start >= 0 and json_end > json_start:
+            options_raw = json.loads(content[json_start:json_end])
+            options = [RemixStyleOption(style=o["style"], prompt=o["prompt"]) for o in options_raw[:4]]
+        else:
+            raise ValueError("Could not parse LLM response as JSON")
+
+        return RemixResponse(original_prompt=base_prompt, options=options)
+
+    except ValueError as e:
+        raise HTTPException(status_code=404, detail=str(e))
+    except Exception as e:
+        print(f"Error in remix: {e}")
         raise HTTPException(status_code=500, detail=str(e))
 
 

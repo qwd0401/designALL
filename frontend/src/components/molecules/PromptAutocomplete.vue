@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import Card from '../atoms/Card.vue'
 
 interface Props {
@@ -25,10 +25,6 @@ const inputRef = ref<HTMLTextAreaElement | null>(null)
 const showSuggestions = ref(false)
 const selectedIndex = ref(-1)
 const cursorPosition = ref(0)
-
-const words = computed(() => {
-  return props.modelValue.slice(0, cursorPosition.value).split(/\s+/)
-})
 
 const currentWord = computed(() => {
   const words = props.modelValue.slice(0, cursorPosition.value).split(/\s+/)

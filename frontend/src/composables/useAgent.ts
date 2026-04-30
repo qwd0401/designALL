@@ -2,7 +2,7 @@ import { reactive, ref } from 'vue'
 import type { Ref } from 'vue'
 import { api } from '../services/api'
 import { historyService } from '../services/history'
-import type { AgentState, VariantImage, HistoryItem } from '../types'
+import type { AgentState, VariantImage, HistoryItem, RemixStyleOption } from '../types'
 
 const initialState: AgentState = {
   sessionId: null,
@@ -20,6 +20,10 @@ const showVariants = ref(false)
 const isGeneratingVariants = ref(false)
 const batchImageUrls = ref<string[]>([])
 const isBatchGenerating = ref(false)
+const previousImageUrl = ref<string | null>(null)
+const remixOptions = ref<RemixStyleOption[]>([])
+const isRemixing = ref(false)
+const showRemix = ref(false)
 
 export interface UseAgentReturn {
   state: AgentState
@@ -28,7 +32,11 @@ export interface UseAgentReturn {
   isGeneratingVariants: Ref<boolean>
   batchImageUrls: Ref<string[]>
   isBatchGenerating: Ref<boolean>
-  submitInput: (text: string) => Promise<void>
+  previousImageUrl: Ref<string | null>
+  remixOptions: Ref<RemixStyleOption[]>
+  isRemixing: Ref<boolean>
+  showRemix: Ref<boolean>
+  submitInput: (text: string, negativePrompt?: string) => Promise<void>
   submitClarification: (answers: Record<string, string>) => Promise<void>
   generateVariants: () => Promise<void>
   selectVariant: (variant: VariantImage) => void
@@ -36,6 +44,9 @@ export interface UseAgentReturn {
   generateBatch: (count: number) => Promise<void>
   selectBatchImage: (url: string) => void
   closeBatchView: () => void
+  generateRemix: () => Promise<void>
+  selectRemixOption: (option: RemixStyleOption) => Promise<void>
+  closeRemix: () => void
   reset: () => Promise<void>
   createSession: () => Promise<void>
   selectFromHistory: (item: HistoryItem) => void
@@ -58,13 +69,13 @@ export function useAgent(): UseAgentReturn {
     }
   }
 
-  async function submitInput(text: string) {
+  async function submitInput(text: string, negativePrompt?: string) {
     if (!state.sessionId) {
       await createSession()
     }
     state.isLoading = true
     try {
-      const result = await api.processInput(state.sessionId!, text)
+      const result = await api.processInput(state.sessionId!, text, negativePrompt)
       if (result.questions?.length) {
         state.flowState = 'CLARIFYING'
         state.questions = result.questions
@@ -133,6 +144,7 @@ export function useAgent(): UseAgentReturn {
   }
 
   function selectVariant(variant: VariantImage) {
+    previousImageUrl.value = state.imageUrl
     state.imageUrl = variant.image_url
     showVariants.value = false
   }
@@ -167,6 +179,7 @@ export function useAgent(): UseAgentReturn {
   }
 
   function selectBatchImage(url: string) {
+    previousImageUrl.value = state.imageUrl
     state.imageUrl = url
     batchImageUrls.value = []
   }
@@ -202,6 +215,57 @@ export function useAgent(): UseAgentReturn {
     state.previewPrompt = item.prompt
   }
 
+  async function generateRemix() {
+    if (!state.sessionId) return
+    isRemixing.value = true
+    remixOptions.value = []
+    try {
+      const result = await api.remix(state.sessionId)
+      remixOptions.value = result.options
+      showRemix.value = true
+    } catch (e) {
+      state.error = String(e)
+    } finally {
+      isRemixing.value = false
+    }
+  }
+
+  async function selectRemixOption(option: RemixStyleOption) {
+    showRemix.value = false
+    previousImageUrl.value = state.imageUrl
+    state.flowState = 'GENERATING'
+    try {
+      // Create a new session with the remixed prompt
+      await createSession()
+      const result = await api.processInput(state.sessionId!, option.prompt)
+      if (result.questions?.length) {
+        state.flowState = 'CLARIFYING'
+        state.questions = result.questions
+      } else {
+        const genResult = await api.generate(state.sessionId!)
+        if (genResult.image_url) {
+          state.flowState = 'DONE'
+          state.imageUrl = genResult.image_url
+          historyService.addItem({
+            prompt: option.prompt,
+            imageUrl: genResult.image_url,
+            parameters: { style: option.style }
+          })
+        } else {
+          state.error = genResult.error || 'Generation failed'
+          state.flowState = 'ERROR'
+        }
+      }
+    } catch (e) {
+      state.error = String(e)
+      state.flowState = 'ERROR'
+    }
+  }
+
+  function closeRemix() {
+    showRemix.value = false
+  }
+
   return {
     state,
     variants,
@@ -209,6 +273,10 @@ export function useAgent(): UseAgentReturn {
     isGeneratingVariants,
     batchImageUrls,
     isBatchGenerating,
+    previousImageUrl,
+    remixOptions,
+    isRemixing,
+    showRemix,
     submitInput,
     submitClarification,
     generateVariants,
@@ -217,6 +285,9 @@ export function useAgent(): UseAgentReturn {
     generateBatch,
     selectBatchImage,
     closeBatchView,
+    generateRemix,
+    selectRemixOption,
+    closeRemix,
     reset,
     createSession,
     selectFromHistory
