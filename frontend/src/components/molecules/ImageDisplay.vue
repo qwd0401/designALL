@@ -204,7 +204,7 @@ async function downloadImage() {
         </p>
 
         <div class="actions">
-          <Button variant="primary" size="lg" @click="emit('regenerate')">
+          <Button variant="primary" size="md" class="action-btn-primary" @click="emit('regenerate')">
             <template #default>
               <span class="btn-content">
                 <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -215,7 +215,7 @@ async function downloadImage() {
               </span>
             </template>
           </Button>
-          <Button variant="secondary" size="lg" @click="emit('generateVariants')">
+          <Button variant="secondary" size="md" @click="emit('generateVariants')">
             <template #default>
               <span class="btn-content">
                 <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -228,7 +228,7 @@ async function downloadImage() {
               </span>
             </template>
           </Button>
-          <Button variant="secondary" size="lg" @click="emit('generateBatch')">
+          <Button variant="secondary" size="md" @click="emit('generateBatch')">
             <template #default>
               <span class="btn-content">
                 <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -240,7 +240,7 @@ async function downloadImage() {
               </span>
             </template>
           </Button>
-          <Button variant="secondary" size="lg" @click="emit('remixPrompt')">
+          <Button variant="secondary" size="md" @click="emit('remixPrompt')">
             <template #default>
               <span class="btn-content">
                 <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -250,7 +250,7 @@ async function downloadImage() {
               </span>
             </template>
           </Button>
-          <Button variant="secondary" size="lg" @click="emit('styleTransfer')">
+          <Button variant="secondary" size="md" @click="emit('styleTransfer')">
             <template #default>
               <span class="btn-content">
                 <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -264,7 +264,7 @@ async function downloadImage() {
               </span>
             </template>
           </Button>
-          <Button variant="secondary" size="lg" @click="emit('newImage')">
+          <Button variant="secondary" size="md" @click="emit('newImage')">
             <template #default>
               <span class="btn-content">
                 <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -500,9 +500,9 @@ async function downloadImage() {
 }
 
 .actions {
-  display: flex;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
   gap: var(--spacing-3);
-  justify-content: center;
 }
 
 .btn-content {
@@ -550,11 +550,7 @@ async function downloadImage() {
 
 @media (max-width: 640px) {
   .actions {
-    flex-direction: column;
-  }
-
-  .actions > * {
-    width: 100%;
+    grid-template-columns: repeat(2, 1fr);
   }
 
   .header {

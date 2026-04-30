@@ -174,6 +174,7 @@ const stepIcons: Record<string, string> = {
           <ImageDisplay
             v-else-if="state.flowState === 'DONE' && !batchImageUrls.length"
             :image-url="state.imageUrl!"
+            :prompt="state.previewPrompt || undefined"
             :has-previous-image="!!previousImageUrl"
             @regenerate="reset"
             @new-image="reset"

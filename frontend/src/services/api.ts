@@ -1,11 +1,19 @@
 import type { SessionResponse, TemplatesResponse, VariantsResponse, BatchGenerateResponse, EnhancePromptResponse, RemixResponse, StyleTransferResponse, StyleOption } from '../types'
+import { useAnalytics } from './analytics'
 
-// 开发环境用本地地址，生产环境用相对路径（通过 nginx 代理）
 const API_BASE = import.meta.env.DEV ? 'http://localhost:8001' : ''
+
+// Track API calls for analytics
+function trackApiCall(action: string, success: boolean, duration: number) {
+  const { trackEvent } = useAnalytics()
+  trackEvent('api', action, success ? 'success' : 'failed', duration)
+}
 
 export const api = {
   async createSession(): Promise<SessionResponse> {
+    const start = Date.now()
     const res = await fetch(`${API_BASE}/api/sessions`, { method: 'POST' })
+    trackApiCall('createSession', res.ok, Date.now() - start)
     return res.json()
   },
 
@@ -37,9 +45,11 @@ export const api = {
   },
 
   async generate(sessionId: string): Promise<SessionResponse> {
+    const start = Date.now()
     const res = await fetch(`${API_BASE}/api/sessions/${sessionId}/generate`, {
       method: 'POST'
     })
+    trackApiCall('generate', res.ok, Date.now() - start)
     return res.json()
   },
 

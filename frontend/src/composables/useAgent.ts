@@ -3,6 +3,7 @@ import type { Ref } from 'vue'
 import { api } from '../services/api'
 import { historyService } from '../services/history'
 import { useSettings } from '../services/settings'
+import { useAnalytics } from '../services/analytics'
 import type { AgentState, VariantImage, HistoryItem, RemixStyleOption, StyleOption } from '../types'
 
 const initialState: AgentState = {
@@ -65,6 +66,7 @@ export interface UseAgentReturn {
 export function useAgent(): UseAgentReturn {
   const state = reactive<AgentState>({ ...initialState })
   let ws: WebSocket | null = null
+  const { trackGeneration, trackFeatureUse } = useAnalytics()
 
   async function createSession() {
     state.isLoading = true
@@ -86,6 +88,8 @@ export function useAgent(): UseAgentReturn {
     state.isLoading = true
     const { getEffectivePrompt } = useSettings()
     const effectiveText = getEffectivePrompt(text)
+    const startTime = Date.now()
+
     try {
       const result = await api.processInput(state.sessionId!, effectiveText, negativePrompt)
       if (result.questions?.length) {
@@ -95,17 +99,25 @@ export function useAgent(): UseAgentReturn {
         // 无需澄清，直接生成
         state.flowState = 'GENERATING'
         const genResult = await api.generate(state.sessionId!)
+        const duration = Date.now() - startTime
+
         if (genResult.image_url) {
           state.flowState = 'DONE'
           state.imageUrl = genResult.image_url
+          // Track successful generation
+          trackGeneration(duration, true)
         } else {
           state.error = genResult.error || 'Generation failed'
           state.flowState = 'ERROR'
+          // Track failed generation
+          trackGeneration(duration, false)
         }
       }
     } catch (e) {
+      const duration = Date.now() - startTime
       state.error = String(e)
       state.flowState = 'ERROR'
+      trackGeneration(duration, false)
     } finally {
       state.isLoading = false
     }
@@ -231,12 +243,15 @@ export function useAgent(): UseAgentReturn {
     if (!state.sessionId) return
     isRemixing.value = true
     remixOptions.value = []
+    trackFeatureUse('remix', true)
+
     try {
       const result = await api.remix(state.sessionId)
       remixOptions.value = result.options
       showRemix.value = true
     } catch (e) {
       state.error = String(e)
+      trackFeatureUse('remix', false)
     } finally {
       isRemixing.value = false
     }
@@ -289,6 +304,7 @@ export function useAgent(): UseAgentReturn {
       }
     }
     showStyleTransfer.value = true
+    trackFeatureUse('styleTransfer', true)
   }
 
   async function applyStyleTransfer(style: StyleOption) {

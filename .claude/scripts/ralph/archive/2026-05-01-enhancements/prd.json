@@ -1,0 +1,221 @@
+{
+  "project": "AI Image Generator",
+  "branchName": "ralph/phase5-polish",
+  "description": "Performance optimization, testing, and production hardening",
+  "version": "4.0",
+  "completedFeatures": [
+    "Prompt templates library with 11 templates",
+    "Image variant generation with gallery",
+    "Generation history with localStorage persistence",
+    "Batch generation support (1-4 images)",
+    "Export and share functionality",
+    "Keyboard shortcuts with help dialog",
+    "Image comparison view (before/after)",
+    "Prompt autocomplete with suggestions",
+    "Prompt enhancement feature",
+    "Style remix and transfer",
+    "Negative prompt support",
+    "Custom style prefix"
+  ],
+  "phases": [
+    {
+      "name": "Phase 1-4",
+      "description": "Core features and AI integration - COMPLETE",
+      "status": "completed"
+    },
+    {
+      "name": "Phase 5 - Production Polish",
+      "description": "Performance, testing, error handling, and monitoring",
+      "status": "in-progress"
+    }
+  ],
+  "userStories": [
+    {
+      "id": "US-023",
+      "title": "Add comprehensive error boundaries",
+      "description": "As a user, I want the app to gracefully handle errors without crashing, showing helpful error messages and recovery options.",
+      "acceptanceCriteria": [
+        "Create ErrorBoundary Vue component for global error catching",
+        "Add error boundaries around major feature areas (ImageDisplay, TextInputForm, HistoryView)",
+        "Display user-friendly error messages with retry/clear actions",
+        "Log errors to console for debugging",
+        "Typecheck passes"
+      ],
+      "priority": 1,
+      "phase": "Phase 5 - Production Polish",
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-024",
+      "title": "Implement API retry with exponential backoff",
+      "description": "As a user, I want failed API calls to automatically retry so that temporary network issues don't interrupt my workflow.",
+      "acceptanceCriteria": [
+        "Add retry logic to api.ts with exponential backoff (1s, 2s, 4s)",
+        "Max 3 retries for idempotent operations (generate, enhance)",
+        "Show loading state during retries",
+        "Abort retries on 4xx errors (client errors)",
+        "Typecheck passes"
+      ],
+      "priority": 2,
+      "phase": "Phase 5 - Production Polish",
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-025",
+      "title": "Add image lazy loading and optimization",
+      "description": "As a user, I want images to load efficiently, especially in history and batch views with many images.",
+      "acceptanceCriteria": [
+        "Add lazy loading for history thumbnails (IntersectionObserver)",
+        "Use loading='lazy' attribute on img tags",
+        "Add placeholder blur effect while loading",
+        "Implement image size constraints (max 2MB displayed)",
+        "Typecheck passes"
+      ],
+      "priority": 3,
+      "phase": "Phase 5 - Production Polish",
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-026",
+      "title": "Add unit tests for composables",
+      "description": "As a developer, I want tests for critical business logic to prevent regressions.",
+      "acceptanceCriteria": [
+        "Setup Vitest test environment",
+        "Write tests for useAgent composable (state transitions)",
+        "Write tests for historyService (CRUD operations)",
+        "Write tests for settings service (persist/restore)",
+        "All tests pass in CI"
+      ],
+      "priority": 4,
+      "phase": "Phase 5 - Production Polish",
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-027",
+      "title": "Add E2E tests for critical flows",
+      "description": "As a developer, I want E2E tests to verify the complete user journey works end-to-end.",
+      "acceptanceCriteria": [
+        "Setup Playwright E2E test environment",
+        "Test flow: enter prompt -> generate -> display image",
+        "Test flow: generate -> view history -> select from history",
+        "Test error handling: API failure shows error message",
+        "Tests run in headless mode for CI"
+      ],
+      "priority": 5,
+      "phase": "Phase 5 - Production Polish",
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-028",
+      "title": "Add usage analytics and monitoring",
+      "description": "As a product owner, I want to understand how users interact with the app to guide future development.",
+      "acceptanceCriteria": [
+        "Add Plausible Analytics or PostHog integration (privacy-friendly)",
+        "Track events: prompt_submit, generation_complete, feature_use",
+        "Track performance: generation_duration_ms",
+        "Respect Do Not Track browser setting",
+        "Add privacy policy notice"
+      ],
+      "priority": 6,
+      "phase": "Phase 5 - Production Polish",
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-029",
+      "title": "Optimize bundle size",
+      "description": "As a user, I want the app to load quickly even on slower connections.",
+      "acceptanceCriteria": [
+        "Analyze bundle with rollup-plugin-visualizer",
+        "Lazy load heavy components (ImageEditor, ImageCompare)",
+        "Tree-shake unused icons (only import used icons)",
+        "Target: < 200KB initial JS bundle",
+        "Typecheck passes"
+      ],
+      "priority": 7,
+      "phase": "Phase 5 - Production Polish",
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-030",
+      "title": "Add session persistence",
+      "description": "As a user, I want my current generation state to persist if I accidentally refresh the page.",
+      "acceptanceCriteria": [
+        "Persist current session state to localStorage",
+        "Restore state on page reload (sessionId, flowState, imageUrl)",
+        "Clear persisted state after 24 hours or on completion",
+        "Handle edge case: session expired on backend",
+        "Typecheck passes"
+      ],
+      "priority": 8,
+      "phase": "Phase 5 - Production Polish",
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-031",
+      "title": "Add offline support with service worker",
+      "description": "As a user, I want the app to work offline or show a friendly message when disconnected.",
+      "acceptanceCriteria": [
+        "Register service worker for static assets caching",
+        "Cache API responses where appropriate (templates, styles)",
+        "Show offline indicator when network unavailable",
+        "Queue actions when offline (generate prompts)",
+        "Typecheck passes"
+      ],
+      "priority": 9,
+      "phase": "Phase 5 - Production Polish",
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-032",
+      "title": "Add rate limiting and abuse prevention",
+      "description": "As an admin, I want to prevent API abuse and excessive costs from a single user.",
+      "acceptanceCriteria": [
+        "Backend: track requests per IP/session",
+        "Limit: 10 generations per minute per IP",
+        "Return 429 status with Retry-After header",
+        "Frontend: show rate limit message with countdown",
+        "Add to PRD and document"
+      ],
+      "priority": 10,
+      "phase": "Phase 5 - Production Polish",
+      "passes": false,
+      "notes": ""
+    }
+  ],
+  "nextPhaseFeatures": [
+    {
+      "title": "User accounts and cloud sync",
+      "description": "Allow users to create accounts and sync history across devices",
+      "priority": "medium"
+    },
+    {
+      "title": "Gallery and social features",
+      "description": "Public gallery of generated images, likes, and community features",
+      "priority": "low"
+    },
+    {
+      "title": "Mobile app (PWA/Capacitor)",
+      "description": "Native mobile app experience with camera integration",
+      "priority": "low"
+    }
+  ],
+  "technicalDebt": [
+    {
+      "item": "Migrate to Vue 3.4+ defineModel for cleaner v-model usage",
+      "priority": "low"
+    },
+    {
+      "item": "Add Storybook for component documentation",
+      "priority": "low"
+    }
+  ]
+}
