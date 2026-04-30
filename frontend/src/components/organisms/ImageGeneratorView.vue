@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { ref } from 'vue'
 import { useAgent } from '../../composables/useAgent'
 import TextInputForm from '../molecules/TextInputForm.vue'
 import ClarificationForm from '../molecules/ClarificationForm.vue'
@@ -6,8 +7,22 @@ import GeneratingView from '../molecules/GeneratingView.vue'
 import ImageDisplay from '../molecules/ImageDisplay.vue'
 import ErrorView from '../molecules/ErrorView.vue'
 import VariantGallery from '../molecules/VariantGallery.vue'
+import HistoryView from '../molecules/HistoryView.vue'
 import TransitionWrapper from '../atoms/TransitionWrapper.vue'
-const { state, variants, showVariants, isGeneratingVariants, submitInput, submitClarification, generateVariants, selectVariant, closeVariants, reset } = useAgent()
+import type { HistoryItem } from '../../types'
+
+const { state, variants, showVariants, isGeneratingVariants, submitInput, submitClarification, generateVariants, selectVariant, closeVariants, reset, selectFromHistory } = useAgent()
+
+const showHistory = ref(false)
+
+function handleHistorySelect(item: HistoryItem) {
+  selectFromHistory(item)
+  showHistory.value = false
+}
+
+function toggleHistory() {
+  showHistory.value = !showHistory.value
+}
 
 const stepLabels: Record<string, string> = {
   INIT: '输入描述',
@@ -42,6 +57,14 @@ const stepIcons: Record<string, string> = {
         </div>
         <h1 class="title">AI 图片生成器</h1>
         <p class="subtitle">描述你想要生成的图片，AI 会帮你实现创意</p>
+
+        <button class="history-toggle" :class="{ active: showHistory }" @click="toggleHistory">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M12 2a10 10 0 100 20 10 10 0 000-20z" />
+            <path d="M12 6v6l4 2" />
+          </svg>
+          <span>历史记录</span>
+        </button>
 
         <div v-if="state.flowState !== 'ERROR'" class="steps">
           <div
@@ -113,6 +136,13 @@ const stepIcons: Record<string, string> = {
         </TransitionWrapper>
       </main>
     </div>
+
+    <!-- History Panel -->
+    <HistoryView
+      v-if="showHistory"
+      @select="handleHistorySelect"
+      @close="showHistory = false"
+    />
   </div>
 </template>
 
@@ -256,6 +286,40 @@ const stepIcons: Record<string, string> = {
   margin-left: auto;
   margin-right: auto;
   line-height: 1.6;
+}
+
+.history-toggle {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-2);
+  margin-top: var(--spacing-6);
+  padding: var(--spacing-2) var(--spacing-4);
+  border: 1px solid var(--colors-neutral-200);
+  border-radius: var(--borders-radius-full);
+  background: oklch(1 0 0 / 0.5);
+  backdrop-filter: blur(8px);
+  cursor: pointer;
+  transition: all var(--animation-duration-fast) var(--animation-easing-smooth);
+  color: var(--colors-neutral-600);
+  font-size: var(--typography-fontSize-sm);
+  font-weight: 500;
+}
+
+.history-toggle:hover {
+  border-color: oklch(0.558 0.166 277);
+  color: oklch(0.558 0.166 277);
+  background: oklch(0.558 0.166 277 / 0.08);
+}
+
+.history-toggle.active {
+  border-color: oklch(0.558 0.166 277);
+  background: oklch(0.558 0.166 277 / 0.1);
+  color: oklch(0.558 0.166 277);
+}
+
+.history-toggle svg {
+  width: 16px;
+  height: 16px;
 }
 
 .steps {

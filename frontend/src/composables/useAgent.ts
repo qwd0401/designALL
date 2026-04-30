@@ -1,6 +1,7 @@
 import { reactive, ref } from 'vue'
 import { api } from '../services/api'
-import type { AgentState, VariantImage } from '../types'
+import { historyService } from '../services/history'
+import type { AgentState, VariantImage, HistoryItem } from '../types'
 
 const initialState: AgentState = {
   sessionId: null,
@@ -74,6 +75,12 @@ export function useAgent() {
       if (genResult.image_url) {
         state.flowState = 'DONE'
         state.imageUrl = genResult.image_url
+        // Save to history
+        historyService.addItem({
+          prompt: state.previewPrompt || 'Generated image',
+          imageUrl: genResult.image_url,
+          parameters: {}
+        })
       } else {
         state.error = genResult.error || 'Generation failed'
         state.flowState = 'ERROR'
@@ -128,6 +135,15 @@ export function useAgent() {
     isGeneratingVariants.value = false
   }
 
+  function selectFromHistory(item: HistoryItem) {
+    // Reset state first
+    Object.assign(state, { ...initialState, sessionId: null })
+    // Set to DONE state with the historical image
+    state.flowState = 'DONE'
+    state.imageUrl = item.imageUrl
+    state.previewPrompt = item.prompt
+  }
+
   return {
     state,
     variants,
@@ -139,6 +155,7 @@ export function useAgent() {
     selectVariant,
     closeVariants,
     reset,
-    createSession
+    createSession,
+    selectFromHistory
   }
 }
