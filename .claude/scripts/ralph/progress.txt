@@ -69,3 +69,19 @@ Started: Fri May  1 01:25:57 CST 2026
   - String(error) includes "Error: " prefix for Error objects
   - Mock responses must match full TypeScript interfaces
 ---
+
+## [2026-05-01] - US-027
+- Setup Playwright E2E test environment
+- Created 4 E2E test cases for critical flows
+- Tests: page load, input form, submission, image generation
+- All tests passing in headless mode
+- Files changed:
+  - frontend/playwright.config.ts (new)
+  - frontend/e2e/image-generation.spec.ts (new)
+  - frontend/package.json (added test:e2e script)
+- **Learnings for future iterations:**
+  - Playwright requires dev server to be running
+  - Use waitForLoadState('networkidle') for SPA apps
+  - Dynamic ports require updating baseURL in config
+  - E2E tests should be resilient to API failures
+---
