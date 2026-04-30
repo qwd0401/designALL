@@ -1,4 +1,4 @@
-import type { SessionResponse, TemplatesResponse, VariantsResponse, BatchGenerateResponse } from '../types'
+import type { SessionResponse, TemplatesResponse, VariantsResponse, BatchGenerateResponse, EnhancePromptResponse } from '../types'
 
 // 开发环境用本地地址，生产环境用相对路径（通过 nginx 代理）
 const API_BASE = import.meta.env.DEV ? 'http://localhost:8001' : ''
@@ -67,6 +67,15 @@ export const api = {
   async generateBatch(sessionId: string, count: number = 4): Promise<BatchGenerateResponse> {
     const res = await fetch(`${API_BASE}/api/sessions/${sessionId}/generate-batch?count=${count}`, {
       method: 'POST'
+    })
+    return res.json()
+  },
+
+  async enhancePrompt(prompt: string): Promise<EnhancePromptResponse> {
+    const res = await fetch(`${API_BASE}/api/enhance-prompt`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ prompt })
     })
     return res.json()
   }

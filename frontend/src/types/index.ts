@@ -67,3 +67,13 @@ export interface BatchGenerateResponse {
   prompt: string
   count: number
 }
+
+export interface EnhancePromptRequest {
+  prompt: string
+}
+
+export interface EnhancePromptResponse {
+  original: string
+  enhanced: string
+  suggestions: string[]
+}

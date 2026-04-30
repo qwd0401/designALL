@@ -211,6 +211,84 @@ async def delete_session(session_id: str):
     agent_service.session_manager.delete(session_id)
     return {"status": "success"}
 
+
+class EnhancePromptRequest(BaseModel):
+    prompt: str
+
+
+class EnhancePromptResponse(BaseModel):
+    original: str
+    enhanced: str
+    suggestions: List[str]
+
+
+@app.post("/api/enhance-prompt", response_model=EnhancePromptResponse)
+async def enhance_prompt(request: EnhancePromptRequest):
+    """Enhance a user prompt with AI suggestions for better image generation."""
+    try:
+        from image_gen_agent.llm_client import LinkAPILLMClient, LLMMessage
+
+        llm = LinkAPILLMClient(api_key=LINK_API_KEY, max_tokens=500, temperature=0.7)
+
+        system_prompt = """You are an expert at writing image generation prompts.
+Your task is to enhance user prompts to create better, more detailed images.
+
+Guidelines:
+- Add relevant details about style, lighting, composition, and quality
+- Be specific about artistic techniques or mediums
+- Include mood and atmosphere descriptors
+- Keep the core subject intact
+- Use professional photography/art terminology
+
+Respond in this format:
+ENHANCED: [your enhanced prompt here]
+SUGGESTIONS:
+- [alternative style 1]
+- [alternative style 2]
+- [alternative style 3]"""
+
+        messages = [
+            LLMMessage(role="system", content=system_prompt),
+            LLMMessage(role="user", content=f"Enhance this prompt: {request.prompt}")
+        ]
+
+        response = llm.chat(messages)
+        content = response.content
+
+        # Parse the response
+        enhanced = request.prompt  # fallback
+        suggestions = []
+
+        if "ENHANCED:" in content:
+            parts = content.split("ENHANCED:")[1].split("SUGGESTIONS:")
+            enhanced = parts[0].strip()
+            if len(parts) > 1:
+                suggestion_text = parts[1].strip()
+                suggestions = [s.strip("- ") for s in suggestion_text.split("\n") if s.strip().startswith("-")][:3]
+
+        return EnhancePromptResponse(
+            original=request.prompt,
+            enhanced=enhanced,
+            suggestions=suggestions if suggestions else [
+                "Photorealistic style with professional lighting",
+                "Digital art with vibrant colors",
+                "Oil painting with classical composition"
+            ]
+        )
+
+    except Exception as e:
+        print(f"Error enhancing prompt: {e}")
+        # Return original with basic suggestions on error
+        return EnhancePromptResponse(
+            original=request.prompt,
+            enhanced=request.prompt,
+            suggestions=[
+                "Add more details about lighting and atmosphere",
+                "Specify an art style or medium",
+                "Include quality descriptors like 'high detail' or 'masterpiece'"
+            ]
+        )
+
 @app.get("/api/prompts/suggestions")
 async def get_prompt_suggestions():
     llm = LinkAPILLMClient(api_key=LINK_API_KEY, max_tokens=200, temperature=1.2)
