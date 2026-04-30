@@ -16,7 +16,7 @@ import KeyboardShortcutsHelp from '../molecules/KeyboardShortcutsHelp.vue'
 import TransitionWrapper from '../atoms/TransitionWrapper.vue'
 import type { HistoryItem } from '../../types'
 
-const { state, variants, showVariants, isGeneratingVariants, batchImageUrls, isBatchGenerating, previousImageUrl, remixOptions, showRemix, submitInput, submitClarification, generateVariants, selectVariant, closeVariants, generateBatch, selectBatchImage, closeBatchView, generateRemix, selectRemixOption, closeRemix, reset, selectFromHistory } = useAgent()
+const { state, variants, showVariants, isGeneratingVariants, batchImageUrls, isBatchGenerating, previousImageUrl, remixOptions, showRemix, styleOptions, showStyleTransfer, submitInput, submitClarification, generateVariants, selectVariant, closeVariants, generateBatch, selectBatchImage, closeBatchView, generateRemix, selectRemixOption, closeRemix, openStyleTransfer, applyStyleTransfer, closeStyleTransfer, reset, selectFromHistory } = useAgent()
 
 const showHistory = ref(false)
 const showShortcutsHelp = ref(false)
@@ -182,6 +182,7 @@ const stepIcons: Record<string, string> = {
             @compare-images="showCompare = true"
             @edit-image="showEditor = true"
             @remix-prompt="generateRemix"
+            @style-transfer="openStyleTransfer"
           />
 
           <!-- Remix Style Options -->
@@ -205,6 +206,31 @@ const stepIcons: Record<string, string> = {
               >
                 <span class="remix-style">{{ option.style }}</span>
                 <span class="remix-prompt">{{ option.prompt }}</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Style Transfer Panel -->
+          <div v-else-if="showStyleTransfer && styleOptions.length > 0" class="remix-panel">
+            <div class="remix-header">
+              <h3 class="remix-title">选择目标风格</h3>
+              <button class="remix-close" @click="closeStyleTransfer">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <line x1="18" y1="6" x2="6" y2="18" />
+                  <line x1="6" y1="6" x2="18" y2="18" />
+                </svg>
+              </button>
+            </div>
+            <p class="remix-subtitle">将当前图片描述迁移到选定的艺术风格</p>
+            <div class="style-grid">
+              <button
+                v-for="style in styleOptions"
+                :key="style.id"
+                class="style-option"
+                @click="applyStyleTransfer(style)"
+              >
+                <span class="style-name">{{ style.name }}</span>
+                <span class="style-desc">{{ style.description }}</span>
               </button>
             </div>
           </div>
@@ -639,6 +665,49 @@ const stepIcons: Record<string, string> = {
   to {
     opacity: 1;
     transform: translateY(0);
+  }
+}
+
+.style-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: var(--spacing-3);
+}
+
+.style-option {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-1);
+  padding: var(--spacing-4);
+  background: oklch(1 0 0 / 0.6);
+  border: 1px solid var(--colors-neutral-200);
+  border-radius: var(--borders-radius-lg);
+  cursor: pointer;
+  text-align: left;
+  transition: all var(--animation-duration-fast) var(--animation-easing-smooth);
+}
+
+.style-option:hover {
+  border-color: oklch(0.558 0.166 277);
+  background: oklch(0.558 0.166 277 / 0.04);
+  transform: translateY(-2px);
+  box-shadow: 0 4px 16px oklch(0.558 0.166 277 / 0.12);
+}
+
+.style-name {
+  font-size: var(--typography-fontSize-sm);
+  font-weight: 600;
+  color: var(--colors-neutral-800);
+}
+
+.style-desc {
+  font-size: var(--typography-fontSize-xs);
+  color: var(--colors-neutral-500);
+}
+
+@media (max-width: 640px) {
+  .style-grid {
+    grid-template-columns: 1fr;
   }
 }
 

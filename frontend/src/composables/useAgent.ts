@@ -2,7 +2,8 @@ import { reactive, ref } from 'vue'
 import type { Ref } from 'vue'
 import { api } from '../services/api'
 import { historyService } from '../services/history'
-import type { AgentState, VariantImage, HistoryItem, RemixStyleOption } from '../types'
+import { useSettings } from '../services/settings'
+import type { AgentState, VariantImage, HistoryItem, RemixStyleOption, StyleOption } from '../types'
 
 const initialState: AgentState = {
   sessionId: null,
@@ -24,6 +25,9 @@ const previousImageUrl = ref<string | null>(null)
 const remixOptions = ref<RemixStyleOption[]>([])
 const isRemixing = ref(false)
 const showRemix = ref(false)
+const styleOptions = ref<StyleOption[]>([])
+const showStyleTransfer = ref(false)
+const isStyleTransferring = ref(false)
 
 export interface UseAgentReturn {
   state: AgentState
@@ -36,6 +40,9 @@ export interface UseAgentReturn {
   remixOptions: Ref<RemixStyleOption[]>
   isRemixing: Ref<boolean>
   showRemix: Ref<boolean>
+  styleOptions: Ref<StyleOption[]>
+  showStyleTransfer: Ref<boolean>
+  isStyleTransferring: Ref<boolean>
   submitInput: (text: string, negativePrompt?: string) => Promise<void>
   submitClarification: (answers: Record<string, string>) => Promise<void>
   generateVariants: () => Promise<void>
@@ -47,6 +54,9 @@ export interface UseAgentReturn {
   generateRemix: () => Promise<void>
   selectRemixOption: (option: RemixStyleOption) => Promise<void>
   closeRemix: () => void
+  openStyleTransfer: () => Promise<void>
+  applyStyleTransfer: (style: StyleOption) => Promise<void>
+  closeStyleTransfer: () => void
   reset: () => Promise<void>
   createSession: () => Promise<void>
   selectFromHistory: (item: HistoryItem) => void
@@ -74,8 +84,10 @@ export function useAgent(): UseAgentReturn {
       await createSession()
     }
     state.isLoading = true
+    const { getEffectivePrompt } = useSettings()
+    const effectiveText = getEffectivePrompt(text)
     try {
-      const result = await api.processInput(state.sessionId!, text, negativePrompt)
+      const result = await api.processInput(state.sessionId!, effectiveText, negativePrompt)
       if (result.questions?.length) {
         state.flowState = 'CLARIFYING'
         state.questions = result.questions
@@ -266,6 +278,60 @@ export function useAgent(): UseAgentReturn {
     showRemix.value = false
   }
 
+  async function openStyleTransfer() {
+    if (styleOptions.value.length === 0) {
+      try {
+        const result = await api.getStyles()
+        styleOptions.value = result.styles
+      } catch (e) {
+        state.error = String(e)
+        return
+      }
+    }
+    showStyleTransfer.value = true
+  }
+
+  async function applyStyleTransfer(style: StyleOption) {
+    if (!state.sessionId) return
+    showStyleTransfer.value = false
+    isStyleTransferring.value = true
+    previousImageUrl.value = state.imageUrl
+    try {
+      const result = await api.styleTransfer(state.sessionId, style.id)
+      // Generate image with the styled prompt
+      state.flowState = 'GENERATING'
+      await createSession()
+      const inputResult = await api.processInput(state.sessionId!, result.styled_prompt)
+      if (inputResult.questions?.length) {
+        state.flowState = 'CLARIFYING'
+        state.questions = inputResult.questions
+      } else {
+        const genResult = await api.generate(state.sessionId!)
+        if (genResult.image_url) {
+          state.flowState = 'DONE'
+          state.imageUrl = genResult.image_url
+          historyService.addItem({
+            prompt: result.styled_prompt,
+            imageUrl: genResult.image_url,
+            parameters: { style: style.id }
+          })
+        } else {
+          state.error = genResult.error || 'Generation failed'
+          state.flowState = 'ERROR'
+        }
+      }
+    } catch (e) {
+      state.error = String(e)
+      state.flowState = 'ERROR'
+    } finally {
+      isStyleTransferring.value = false
+    }
+  }
+
+  function closeStyleTransfer() {
+    showStyleTransfer.value = false
+  }
+
   return {
     state,
     variants,
@@ -277,6 +343,9 @@ export function useAgent(): UseAgentReturn {
     remixOptions,
     isRemixing,
     showRemix,
+    styleOptions,
+    showStyleTransfer,
+    isStyleTransferring,
     submitInput,
     submitClarification,
     generateVariants,
@@ -288,6 +357,9 @@ export function useAgent(): UseAgentReturn {
     generateRemix,
     selectRemixOption,
     closeRemix,
+    openStyleTransfer,
+    applyStyleTransfer,
+    closeStyleTransfer,
     reset,
     createSession,
     selectFromHistory

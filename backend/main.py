@@ -1,6 +1,6 @@
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
-from .models import ProcessInputRequest, ClarifyRequest, ModifyRequest, SessionResponse, VariantsResponse, VariantImage, BatchGenerateResponse, RemixResponse, RemixStyleOption
+from .models import ProcessInputRequest, ClarifyRequest, ModifyRequest, SessionResponse, VariantsResponse, VariantImage, BatchGenerateResponse, RemixResponse, RemixStyleOption, StyleTransferRequest, StyleTransferResponse
 from .agent_service import AgentService
 from .config import LINK_API_KEY
 from pydantic import BaseModel
@@ -258,6 +258,71 @@ Only return the JSON array, nothing else."""
     except Exception as e:
         print(f"Error in remix: {e}")
         raise HTTPException(status_code=500, detail=str(e))
+
+
+@app.post("/api/sessions/{session_id}/style-transfer", response_model=StyleTransferResponse)
+async def style_transfer(session_id: str, request: StyleTransferRequest):
+    """Apply a target style to the current session's prompt using LLM."""
+    try:
+        agent = agent_service.session_manager.get(session_id)
+
+        from image_gen_agent.prompt_builder import PromptBuilder
+        prompt_builder = PromptBuilder()
+        base_prompt = prompt_builder.build(agent.session.intent)
+
+        llm = LinkAPILLMClient(api_key=LINK_API_KEY, max_tokens=400, temperature=0.7)
+
+        system_prompt = f"""You are an expert at adapting image prompts to different artistic styles.
+Given a base prompt and a target style, rewrite the prompt to match that style while preserving the core subject.
+
+Target style: {request.style}
+
+Rules:
+- Keep the main subject and composition intact
+- Adapt descriptive language to match the target style
+- Add style-specific details (techniques, color palettes, textures)
+- Output ONLY the rewritten prompt, nothing else"""
+
+        messages = [
+            LLMMessage(role="system", content=system_prompt),
+            LLMMessage(role="user", content=f"Rewrite this prompt in {request.style} style: {base_prompt}")
+        ]
+
+        response = llm.chat(messages)
+        styled_prompt = response.content.strip()
+
+        return StyleTransferResponse(
+            original_prompt=base_prompt,
+            styled_prompt=styled_prompt,
+            style=request.style
+        )
+
+    except ValueError as e:
+        raise HTTPException(status_code=404, detail=str(e))
+    except Exception as e:
+        print(f"Error in style transfer: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@app.get("/api/styles")
+async def get_styles():
+    """Return predefined style options for style transfer."""
+    return {
+        "styles": [
+            {"id": "cinematic", "name": "电影风格", "description": "电影级光影和构图"},
+            {"id": "anime", "name": "动漫风格", "description": "日系动漫画风"},
+            {"id": "watercolor", "name": "水彩画", "description": "水彩画质感和笔触"},
+            {"id": "cyberpunk", "name": "赛博朋克", "description": "霓虹灯和未来科技感"},
+            {"id": "oil-painting", "name": "油画", "description": "经典油画笔触和色彩"},
+            {"id": "minimalist", "name": "极简主义", "description": "简洁干净的设计风格"},
+            {"id": "vintage", "name": "复古风格", "description": "怀旧复古色调"},
+            {"id": "fantasy", "name": "奇幻风格", "description": "魔幻奇幻世界"},
+            {"id": "pixel-art", "name": "像素艺术", "description": "复古像素游戏风格"},
+            {"id": "impressionist", "name": "印象派", "description": "莫奈式印象派画风"},
+            {"id": "pop-art", "name": "波普艺术", "description": "安迪沃霍尔式波普风格"},
+            {"id": "noir", "name": "黑色风格", "description": "黑白电影 noir 风格"},
+        ]
+    }
 
 
 @app.delete("/api/sessions/{session_id}")

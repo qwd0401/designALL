@@ -19,6 +19,7 @@ const emit = defineEmits<{
   compareImages: []
   editImage: []
   remixPrompt: []
+  styleTransfer: []
 }>()
 
 const isLoaded = ref(false)
@@ -246,6 +247,20 @@ async function downloadImage() {
                   <path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 11-7.778 7.778 5.5 5.5 0 017.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4" />
                 </svg>
                 风格混搭
+              </span>
+            </template>
+          </Button>
+          <Button variant="secondary" size="lg" @click="emit('styleTransfer')">
+            <template #default>
+              <span class="btn-content">
+                <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <circle cx="13.5" cy="6.5" r="2.5" />
+                  <circle cx="17.5" cy="10.5" r="2.5" />
+                  <circle cx="8.5" cy="7.5" r="2.5" />
+                  <circle cx="6.5" cy="12.5" r="2.5" />
+                  <path d="M12 22c5.523 0 10-2.239 10-5 0-4-5.239-8-10-8S2 13 2 17c0 2.761 4.477 5 10 5z" />
+                </svg>
+                风格迁移
               </span>
             </template>
           </Button>

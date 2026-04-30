@@ -1,4 +1,4 @@
-import type { SessionResponse, TemplatesResponse, VariantsResponse, BatchGenerateResponse, EnhancePromptResponse, RemixResponse } from '../types'
+import type { SessionResponse, TemplatesResponse, VariantsResponse, BatchGenerateResponse, EnhancePromptResponse, RemixResponse, StyleTransferResponse, StyleOption } from '../types'
 
 // 开发环境用本地地址，生产环境用相对路径（通过 nginx 代理）
 const API_BASE = import.meta.env.DEV ? 'http://localhost:8001' : ''
@@ -83,6 +83,20 @@ export const api = {
   async remix(sessionId: string): Promise<RemixResponse> {
     const res = await fetch(`${API_BASE}/api/sessions/${sessionId}/remix`, {
       method: 'POST'
+    })
+    return res.json()
+  },
+
+  async getStyles(): Promise<{ styles: StyleOption[] }> {
+    const res = await fetch(`${API_BASE}/api/styles`)
+    return res.json()
+  },
+
+  async styleTransfer(sessionId: string, style: string): Promise<StyleTransferResponse> {
+    const res = await fetch(`${API_BASE}/api/sessions/${sessionId}/style-transfer`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ style })
     })
     return res.json()
   }

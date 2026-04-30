@@ -89,3 +89,15 @@ export interface RemixResponse {
   original_prompt: string
   options: RemixStyleOption[]
 }
+
+export interface StyleOption {
+  id: string
+  name: string
+  description: string
+}
+
+export interface StyleTransferResponse {
+  original_prompt: string
+  styled_prompt: string
+  style: string
+}

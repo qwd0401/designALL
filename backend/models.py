@@ -66,3 +66,13 @@ class RemixStyleOption(BaseModel):
 class RemixResponse(BaseModel):
     original_prompt: str
     options: List[RemixStyleOption]
+
+
+class StyleTransferRequest(BaseModel):
+    style: str
+
+
+class StyleTransferResponse(BaseModel):
+    original_prompt: str
+    styled_prompt: str
+    style: str

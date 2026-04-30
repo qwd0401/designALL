@@ -6,6 +6,7 @@ import PromptAutocomplete from './PromptAutocomplete.vue'
 import TransitionWrapper from '../atoms/TransitionWrapper.vue'
 import TemplatesGallery from './TemplatesGallery.vue'
 import { api } from '../../services/api'
+import { useSettings } from '../../services/settings'
 
 const props = defineProps<{
   isLoading: boolean
@@ -18,6 +19,7 @@ const emit = defineEmits<{
 const input = ref('')
 const negativePrompt = ref('')
 const showAdvanced = ref(false)
+const { settings, setCustomStyle, toggleCustomStyle } = useSettings()
 
 const defaultPrompts = [
   '一只橘猫在窗台上晒太阳，印象派风格',
@@ -148,6 +150,29 @@ async function handleEnhance() {
                 class="negative-input"
                 placeholder="例如：模糊, 低质量, 水印, 文字, 变形..."
                 rows="2"
+              />
+            </div>
+
+            <div class="option-group">
+              <div class="style-prefix-header">
+                <label class="option-label">
+                  自定义风格前缀
+                  <span class="option-hint">自动添加到每次提示词前面</span>
+                </label>
+                <button
+                  class="toggle-switch"
+                  :class="{ active: settings.customStyleEnabled }"
+                  @click="toggleCustomStyle(!settings.customStyleEnabled)"
+                >
+                  <span class="toggle-thumb" />
+                </button>
+              </div>
+              <input
+                :value="settings.customStylePrefix"
+                type="text"
+                class="style-prefix-input"
+                placeholder="例如：masterpiece, best quality, highly detailed"
+                @input="setCustomStyle(($event.target as HTMLInputElement).value)"
               />
             </div>
           </div>
@@ -505,6 +530,67 @@ async function handleEnhance() {
 .slide-up-leave-to {
   opacity: 0;
   transform: translateY(-8px);
+}
+
+.style-prefix-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.toggle-switch {
+  width: 44px;
+  height: 24px;
+  border-radius: 12px;
+  border: none;
+  background: var(--colors-neutral-300);
+  cursor: pointer;
+  position: relative;
+  transition: background var(--animation-duration-fast);
+  padding: 0;
+}
+
+.toggle-switch.active {
+  background: oklch(0.558 0.166 277);
+}
+
+.toggle-thumb {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: white;
+  transition: transform var(--animation-duration-fast);
+  box-shadow: 0 1px 3px oklch(0 0 0 / 0.2);
+}
+
+.toggle-switch.active .toggle-thumb {
+  transform: translateX(20px);
+}
+
+.style-prefix-input {
+  width: 100%;
+  padding: var(--spacing-3);
+  border: 1px solid var(--colors-neutral-200);
+  border-radius: var(--borders-radius-md);
+  background: oklch(1 0 0 / 0.6);
+  font-size: var(--typography-fontSize-sm);
+  color: var(--colors-neutral-700);
+  outline: none;
+  transition: all var(--animation-duration-fast);
+  font-family: var(--typography-fontFamily-sans);
+  box-sizing: border-box;
+}
+
+.style-prefix-input:focus {
+  border-color: oklch(0.558 0.166 277);
+  box-shadow: 0 0 0 2px oklch(0.558 0.166 277 / 0.15);
+}
+
+.style-prefix-input::placeholder {
+  color: var(--colors-neutral-400);
 }
 
 .enhance-btn {
