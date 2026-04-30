@@ -1,4 +1,5 @@
 import { reactive, ref } from 'vue'
+import type { Ref } from 'vue'
 import { api } from '../services/api'
 import { historyService } from '../services/history'
 import type { AgentState, VariantImage, HistoryItem } from '../types'
@@ -11,7 +12,7 @@ const initialState: AgentState = {
   imageUrl: null,
   error: null,
   isLoading: false,
-  showHistory: false
+  showHistory: false as boolean
 }
 
 const variants = ref<VariantImage[]>([])
@@ -20,7 +21,27 @@ const isGeneratingVariants = ref(false)
 const batchImageUrls = ref<string[]>([])
 const isBatchGenerating = ref(false)
 
-export function useAgent() {
+export interface UseAgentReturn {
+  state: AgentState
+  variants: Ref<VariantImage[]>
+  showVariants: Ref<boolean>
+  isGeneratingVariants: Ref<boolean>
+  batchImageUrls: Ref<string[]>
+  isBatchGenerating: Ref<boolean>
+  submitInput: (text: string) => Promise<void>
+  submitClarification: (answers: Record<string, string>) => Promise<void>
+  generateVariants: () => Promise<void>
+  selectVariant: (variant: VariantImage) => void
+  closeVariants: () => void
+  generateBatch: (count: number) => Promise<void>
+  selectBatchImage: (url: string) => void
+  closeBatchView: () => void
+  reset: () => Promise<void>
+  createSession: () => Promise<void>
+  selectFromHistory: (item: HistoryItem) => void
+}
+
+export function useAgent(): UseAgentReturn {
   const state = reactive<AgentState>({ ...initialState })
   let ws: WebSocket | null = null
 

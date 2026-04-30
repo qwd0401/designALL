@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref } from 'vue'
-import { useAgent } from '../../composables/useAgent'
+import { useAgent, type UseAgentReturn } from '../../composables/useAgent'
 import TextInputForm from '../molecules/TextInputForm.vue'
 import ClarificationForm from '../molecules/ClarificationForm.vue'
 import GeneratingView from '../molecules/GeneratingView.vue'

@@ -2,7 +2,6 @@
 import { onMounted, onUnmounted } from 'vue'
 import Card from '../atoms/Card.vue'
 import Button from '../atoms/Button.vue'
-import TransitionWrapper from '../atoms/TransitionWrapper.vue'
 
 interface Props {
   modelValue: boolean
@@ -11,7 +10,7 @@ interface Props {
 const props = defineProps<Props>()
 
 const emit = defineEmits<{
-  'update:modelValue': [value: boolean]
+  (e: 'update:modelValue', value: boolean): void
 }>()
 
 const shortcuts = [
@@ -51,34 +50,32 @@ onUnmounted(() => {
   <Teleport to="body">
     <Transition name="fade">
       <div v-if="modelValue" class="overlay" @click="close">
-        <TransitionWrapper name="scale" appear>
-          <Card glass elevation="xl" padding="xl" class="shortcuts-card" @click.stop>
-            <div class="header">
-              <h2 class="title">键盘快捷键</h2>
-              <Button variant="ghost" size="sm" @click="close">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                  <line x1="18" y1="6" x2="6" y2="18" />
-                  <line x1="6" y1="6" x2="18" y2="18" />
-                </svg>
-              </Button>
-            </div>
+        <Card glass elevation="xl" padding="xl" class="shortcuts-card" @click.stop>
+          <div class="header">
+            <h2 class="title">键盘快捷键</h2>
+            <Button variant="ghost" size="sm" @click="close">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <line x1="18" y1="6" x2="6" y2="18" />
+                <line x1="6" y1="6" x2="18" y2="18" />
+              </svg>
+            </Button>
+          </div>
 
-            <div class="shortcuts-grid">
-              <div
-                v-for="shortcut in shortcuts"
-                :key="shortcut.key"
-                class="shortcut-item"
-              >
-                <kbd class="key">{{ shortcut.key }}</kbd>
-                <span class="description">{{ shortcut.description }}</span>
-              </div>
+          <div class="shortcuts-grid">
+            <div
+              v-for="shortcut in shortcuts"
+              :key="shortcut.key"
+              class="shortcut-item"
+            >
+              <kbd class="key">{{ shortcut.key }}</kbd>
+              <span class="description">{{ shortcut.description }}</span>
             </div>
+          </div>
 
-            <div class="footer">
-              <p class="hint">提示：按 <kbd>?</kbd> 键随时打开此帮助</p>
-            </div>
-          </Card>
-        </TransitionWrapper>
+          <div class="footer">
+            <p class="hint">提示：按 <kbd>?</kbd> 键随时打开此帮助</p>
+          </div>
+        </Card>
       </div>
     </Transition>
   </Teleport>
