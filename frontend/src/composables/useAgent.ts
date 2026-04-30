@@ -5,6 +5,7 @@ import { historyService } from '../services/history'
 import { useSettings } from '../services/settings'
 import { useAnalytics } from '../services/analytics'
 import { useSessionPersistence } from './useSessionPersistence'
+import { useRateLimit } from './useRateLimit'
 import type { AgentState, VariantImage, HistoryItem, RemixStyleOption, StyleOption } from '../types'
 
 const initialState: AgentState = {
@@ -69,6 +70,7 @@ export function useAgent(): UseAgentReturn {
   let ws: WebSocket | null = null
   const { trackGeneration, trackFeatureUse } = useAnalytics()
   const { persistSession, loadPersistedSession, clearPersistedSession, shouldRestoreSession } = useSessionPersistence()
+  const { handleRateLimit } = useRateLimit()
 
   // Auto-persist session state on changes
   watch(
@@ -146,6 +148,11 @@ export function useAgent(): UseAgentReturn {
       }
     } catch (e) {
       const duration = Date.now() - startTime
+      if (handleRateLimit(e)) {
+        state.flowState = state.flowState === 'GENERATING' ? 'CONFIRMED' : state.flowState
+        state.isLoading = false
+        return
+      }
       state.error = String(e)
       state.flowState = 'ERROR'
       trackGeneration(duration, false)
@@ -176,6 +183,10 @@ export function useAgent(): UseAgentReturn {
         state.flowState = 'ERROR'
       }
     } catch (e) {
+      if (handleRateLimit(e)) {
+        state.isLoading = false
+        return
+      }
       state.error = String(e)
       state.flowState = 'ERROR'
     } finally {
@@ -192,7 +203,7 @@ export function useAgent(): UseAgentReturn {
       variants.value = result.variants
       showVariants.value = true
     } catch (e) {
-      state.error = String(e)
+      if (!handleRateLimit(e)) state.error = String(e)
     } finally {
       isGeneratingVariants.value = false
     }
@@ -226,6 +237,10 @@ export function useAgent(): UseAgentReturn {
         })
       }
     } catch (e) {
+      if (handleRateLimit(e)) {
+        state.flowState = 'DONE'
+        return
+      }
       state.error = String(e)
       state.flowState = 'ERROR'
     } finally {
@@ -282,8 +297,10 @@ export function useAgent(): UseAgentReturn {
       remixOptions.value = result.options
       showRemix.value = true
     } catch (e) {
-      state.error = String(e)
-      trackFeatureUse('remix', false)
+      if (!handleRateLimit(e)) {
+        state.error = String(e)
+        trackFeatureUse('remix', false)
+      }
     } finally {
       isRemixing.value = false
     }

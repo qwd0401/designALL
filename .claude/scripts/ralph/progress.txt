@@ -115,3 +115,26 @@ Started: Fri May  1 01:25:57 CST 2026
   - 24-hour expiry prevents stale session restoration
   - Clear persisted state on reset to avoid conflicts
 ---
+
+## [2026-05-01] - US-032
+- Implemented sliding window rate limiter per IP address
+- Backend middleware with configurable limits per endpoint group:
+  - Generation endpoints: 10/min, batch/variants: 5/min, enhance: 20/min
+  - Global fallback: 60/min for other endpoints
+- Returns 429 with Retry-After header and X-RateLimit-Remaining
+- Frontend: RateLimitError class, useRateLimit composable with countdown
+- Rate limit banner with auto-dismiss countdown in ImageGeneratorView
+- Files changed:
+  - backend/rate_limiter.py (new - sliding window implementation)
+  - backend/main.py (added middleware)
+  - frontend/src/types/index.ts (added RateLimitError)
+  - frontend/src/services/api.ts (handle 429 in fetchWithRetry)
+  - frontend/src/composables/useRateLimit.ts (new)
+  - frontend/src/composables/useAgent.ts (integrated rate limit handling)
+  - frontend/src/components/organisms/ImageGeneratorView.vue (banner UI)
+- **Learnings for future iterations:**
+  - Sliding window avoids burst issues of fixed window approaches
+  - Cleanup stale entries periodically to prevent memory leaks
+  - 429 should not be retried by fetchWithRetry - throw immediately
+  - Rate limit composable should be singleton (module-level state)
+---

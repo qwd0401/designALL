@@ -1,4 +1,5 @@
 import type { SessionResponse, TemplatesResponse, VariantsResponse, BatchGenerateResponse, EnhancePromptResponse, RemixResponse, StyleTransferResponse, StyleOption } from '../types'
+import { RateLimitError } from '../types'
 import { useAnalytics } from './analytics'
 
 const API_BASE = import.meta.env.DEV ? 'http://localhost:8001' : ''
@@ -18,7 +19,7 @@ function delay(ms: number): Promise<void> {
   return new Promise(resolve => setTimeout(resolve, ms))
 }
 
-// Determine if error is retryable (4xx client errors should not retry)
+// Determine if error is retryable (4xx client errors should not retry, except 429)
 function isRetryableError(res: Response): boolean {
   return res.status >= 500 || res.status === 429
 }
@@ -41,6 +42,12 @@ async function fetchWithRetry(
         }
       })
 
+      // Handle 429 Rate Limit - throw immediately with retry info
+      if (res.status === 429) {
+        const retryAfter = parseInt(res.headers.get('Retry-After') || '60', 10)
+        throw new RateLimitError(retryAfter)
+      }
+
       // Don't retry on success or non-retryable errors
       if (res.ok || !isRetryableError(res) || attempt >= retries) {
         return res
@@ -50,6 +57,7 @@ async function fetchWithRetry(
       const backoffDelay = BASE_DELAY * Math.pow(2, attempt)
       await delay(backoffDelay)
     } catch (e) {
+      if (e instanceof RateLimitError) throw e
       lastError = e as Error
       if (attempt >= retries) throw lastError
       const backoffDelay = BASE_DELAY * Math.pow(2, attempt)

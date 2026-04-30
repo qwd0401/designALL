@@ -101,3 +101,13 @@ export interface StyleTransferResponse {
   styled_prompt: string
   style: string
 }
+
+export class RateLimitError extends Error {
+  retryAfter: number
+
+  constructor(retryAfter: number) {
+    super(`Rate limited. Retry after ${retryAfter} seconds.`)
+    this.name = 'RateLimitError'
+    this.retryAfter = retryAfter
+  }
+}

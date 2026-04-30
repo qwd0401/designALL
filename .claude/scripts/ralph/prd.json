@@ -179,8 +179,9 @@
       ],
       "priority": 9,
       "phase": "Phase 5 - Production Polish",
-      "passes": false,
-      "notes": ""
+      "passes": true,
+      "completedAt": "2026-05-01",
+      "notes": "Implemented - Service worker for static assets caching, useServiceWorker composable for registration and online status detection, OfflineIndicator component with network status display."
     },
     {
       "id": "US-032",
@@ -195,8 +196,9 @@
       ],
       "priority": 10,
       "phase": "Phase 5 - Production Polish",
-      "passes": false,
-      "notes": ""
+      "passes": true,
+      "completedAt": "2026-05-01",
+      "notes": "Implemented - Sliding window rate limiter per IP with configurable limits per endpoint. Backend middleware returns 429 with Retry-After header. Frontend throws RateLimitError on 429, useRateLimit composable manages countdown state, banner shows in UI with auto-dismiss."
     }
   ],
   "nextPhaseFeatures": [

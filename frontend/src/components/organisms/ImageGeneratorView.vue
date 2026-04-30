@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, defineAsyncComponent } from 'vue'
 import { useAgent } from '../../composables/useAgent'
+import { useRateLimit } from '../../composables/useRateLimit'
 import { useKeyboardShortcuts } from '../../composables/useKeyboardShortcuts'
 import TextInputForm from '../molecules/TextInputForm.vue'
 import ClarificationForm from '../molecules/ClarificationForm.vue'
@@ -18,6 +19,7 @@ const ImageEditor = defineAsyncComponent(() => import('../molecules/ImageEditor.
 import type { HistoryItem } from '../../types'
 
 const { state, variants, showVariants, isGeneratingVariants, batchImageUrls, isBatchGenerating, previousImageUrl, remixOptions, showRemix, styleOptions, showStyleTransfer, submitInput, submitClarification, generateVariants, selectVariant, closeVariants, generateBatch, selectBatchImage, closeBatchView, generateRemix, selectRemixOption, closeRemix, openStyleTransfer, applyStyleTransfer, closeStyleTransfer, reset, selectFromHistory } = useAgent()
+const { isRateLimited, retryAfter } = useRateLimit()
 
 const showHistory = ref(false)
 const showShortcutsHelp = ref(false)
@@ -93,6 +95,18 @@ const stepIcons: Record<string, string> = {
 
 <template>
   <div class="page">
+    <!-- Rate Limit Banner -->
+    <Transition name="slide-down">
+      <div v-if="isRateLimited" class="rate-limit-banner">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="12" cy="12" r="10" />
+          <line x1="12" y1="8" x2="12" y2="12" />
+          <line x1="12" y1="16" x2="12.01" y2="16" />
+        </svg>
+        <span>请求过于频繁，请 <strong>{{ retryAfter }}</strong> 秒后重试</span>
+      </div>
+    </Transition>
+
     <div class="bg-decoration">
       <div class="gradient-orb orb-1"></div>
       <div class="gradient-orb orb-2"></div>
@@ -759,5 +773,47 @@ const stepIcons: Record<string, string> = {
     background-clip: unset;
     color: var(--colors-surface-foreground);
   }
+}
+
+/* Rate Limit Banner */
+.rate-limit-banner {
+  position: fixed;
+  top: var(--spacing-4);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-3);
+  padding: var(--spacing-3) var(--spacing-5);
+  background: oklch(0.637 0.237 25.33 / 0.95);
+  backdrop-filter: blur(8px);
+  color: oklch(1 0 0);
+  border-radius: var(--borders-radius-full);
+  font-size: var(--typography-fontSize-sm);
+  font-weight: 500;
+  box-shadow: 0 8px 32px oklch(0.637 0.237 25.33 / 0.3);
+}
+
+.rate-limit-banner svg {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+}
+
+.rate-limit-banner strong {
+  font-weight: 700;
+  font-size: var(--typography-fontSize-base);
+}
+
+.slide-down-enter-active,
+.slide-down-leave-active {
+  transition: all 0.3s var(--animation-easing-smooth);
+}
+
+.slide-down-enter-from,
+.slide-down-leave-to {
+  opacity: 0;
+  transform: translateX(-50%) translateY(-100%);
 }
 </style>

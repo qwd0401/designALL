@@ -3,6 +3,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from .models import ProcessInputRequest, ClarifyRequest, ModifyRequest, SessionResponse, VariantsResponse, VariantImage, BatchGenerateResponse, RemixResponse, RemixStyleOption, StyleTransferRequest, StyleTransferResponse
 from .agent_service import AgentService
 from .config import LINK_API_KEY
+from .rate_limiter import RateLimitMiddleware
 from pydantic import BaseModel
 from typing import Dict, List
 from image_gen_agent.llm_client import LinkAPILLMClient, LLMMessage
@@ -18,6 +19,8 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+app.add_middleware(RateLimitMiddleware)
 
 agent_service = AgentService()
 
