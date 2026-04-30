@@ -18,3 +18,17 @@ Started: Fri May  1 01:25:57 CST 2026
   - Analytics should be non-blocking and fail silently
   - Keep event queue bounded (last 100 events in memory)
 ---
+
+## [2026-05-01] - US-024
+- Implemented fetchWithRetry with exponential backoff (1s, 2s, 4s)
+- Max 3 retries with abort on 4xx client errors
+- Added onRetry callback for loading state feedback
+- Applied to key API methods: createSession, generate, enhancePrompt
+- Files changed:
+  - frontend/src/services/api.ts (major refactor)
+- **Learnings for future iterations:**
+  - Exponential backoff: BASE_DELAY * Math.pow(2, attempt)
+  - 4xx errors should not be retried (client errors)
+  - onRetry callback allows UI to show retry attempt count
+  - Export error classes for use in components
+---

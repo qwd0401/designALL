@@ -5,6 +5,7 @@ import { historyService } from '../../services/history'
 import Card from '../atoms/Card.vue'
 import Button from '../atoms/Button.vue'
 import TransitionWrapper from '../atoms/TransitionWrapper.vue'
+import LazyImage from '../atoms/LazyImage.vue'
 
 const emit = defineEmits<{
   select: [item: HistoryItem]
@@ -189,7 +190,12 @@ loadHistory()
               @click="selectItem(item)"
             >
               <div class="item-image">
-                <img :src="item.imageUrl" :alt="item.prompt">
+                <LazyImage
+                  :src="item.imageUrl"
+                  :alt="item.prompt"
+                  aspect-ratio="1"
+                  object-fit="cover"
+                />
                 <div class="item-overlay">
                   <span class="overlay-text">点击使用</span>
                 </div>
