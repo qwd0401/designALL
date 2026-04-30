@@ -85,3 +85,18 @@ Started: Fri May  1 01:25:57 CST 2026
   - Dynamic ports require updating baseURL in config
   - E2E tests should be resilient to API failures
 ---
+
+## [2026-05-01] - US-029
+- Added rollup-plugin-visualizer for bundle analysis
+- Lazy loaded ImageEditor and ImageCompare using defineAsyncComponent
+- Separated vue into separate chunk for better caching
+- Main bundle reduced from 144.89KB to 62.48KB
+- Files changed:
+  - frontend/vite.config.ts (added visualizer and manualChunks)
+  - frontend/src/components/organisms/ImageGeneratorView.vue (lazy load)
+- **Learnings for future iterations:**
+  - defineAsyncComponent is the Vue 3 way to lazy load components
+  - Manual chunks can separate large dependencies like vue
+  - Bundle analysis helps identify optimization opportunities
+  - Current bundle is well under 200KB target
+---

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { ref, defineAsyncComponent } from 'vue'
 import { useAgent } from '../../composables/useAgent'
 import { useKeyboardShortcuts } from '../../composables/useKeyboardShortcuts'
 import TextInputForm from '../molecules/TextInputForm.vue'
@@ -9,11 +9,12 @@ import ImageDisplay from '../molecules/ImageDisplay.vue'
 import ErrorView from '../molecules/ErrorView.vue'
 import VariantGallery from '../molecules/VariantGallery.vue'
 import BatchView from '../molecules/BatchView.vue'
-import ImageCompare from '../molecules/ImageCompare.vue'
-import ImageEditor from '../molecules/ImageEditor.vue'
 import HistoryView from '../molecules/HistoryView.vue'
 import KeyboardShortcutsHelp from '../molecules/KeyboardShortcutsHelp.vue'
 import TransitionWrapper from '../atoms/TransitionWrapper.vue'
+
+const ImageCompare = defineAsyncComponent(() => import('../molecules/ImageCompare.vue'))
+const ImageEditor = defineAsyncComponent(() => import('../molecules/ImageEditor.vue'))
 import type { HistoryItem } from '../../types'
 
 const { state, variants, showVariants, isGeneratingVariants, batchImageUrls, isBatchGenerating, previousImageUrl, remixOptions, showRemix, styleOptions, showStyleTransfer, submitInput, submitClarification, generateVariants, selectVariant, closeVariants, generateBatch, selectBatchImage, closeBatchView, generateRemix, selectRemixOption, closeRemix, openStyleTransfer, applyStyleTransfer, closeStyleTransfer, reset, selectFromHistory } = useAgent()
