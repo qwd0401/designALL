@@ -5,7 +5,7 @@ import Card from '../atoms/Card.vue'
 import Badge from '../atoms/Badge.vue'
 import TransitionWrapper from '../atoms/TransitionWrapper.vue'
 
-defineProps<{
+const props = defineProps<{
   previewPrompt: string
   isLoading: boolean
 }>()
@@ -15,8 +15,8 @@ defineEmits<{
 }>()
 
 const stats = computed(() => {
-  const words = previewPrompt.split(/\s+/).length
-  const chars = previewPrompt.length
+  const words = props.previewPrompt.split(/\s+/).length
+  const chars = props.previewPrompt.length
   return { words, chars }
 })
 </script>

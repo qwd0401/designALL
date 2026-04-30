@@ -68,7 +68,7 @@ const emit = defineEmits<{
               </span>
             </template>
           </Button>
-          <Button variant="outline" size="lg" @click="emit('goHome')">
+          <Button variant="secondary" size="lg" @click="emit('goHome')">
             <template #default>
               <span class="btn-content">
                 <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">

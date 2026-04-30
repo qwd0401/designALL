@@ -1,6 +1,6 @@
-import { ref, reactive } from 'vue'
+import { reactive } from 'vue'
 import { api } from '../services/api'
-import type { AgentState, ClarificationQuestion, FlowState } from '../types'
+import type { AgentState } from '../types'
 
 const initialState: AgentState = {
   sessionId: null,
@@ -79,23 +79,6 @@ export function useAgent() {
       state.flowState = 'ERROR'
     } finally {
       state.isLoading = false
-    }
-  }
-
-  async function generate() {
-    state.flowState = 'GENERATING'
-    try {
-      const result = await api.generate(state.sessionId!)
-      if (result.image_url) {
-        state.flowState = 'DONE'
-        state.imageUrl = result.image_url
-      } else {
-        state.error = result.error || 'Generation failed'
-        state.flowState = 'ERROR'
-      }
-    } catch (e) {
-      state.error = String(e)
-      state.flowState = 'ERROR'
     }
   }
 
