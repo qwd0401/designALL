@@ -1,6 +1,6 @@
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
-from .models import ProcessInputRequest, ClarifyRequest, ModifyRequest, SessionResponse, VariantsResponse, VariantImage
+from .models import ProcessInputRequest, ClarifyRequest, ModifyRequest, SessionResponse, VariantsResponse, VariantImage, BatchGenerateResponse
 from .agent_service import AgentService
 from .config import LINK_API_KEY
 from pydantic import BaseModel
@@ -135,6 +135,71 @@ async def generate_variants(session_id: str):
 
         return VariantsResponse(variants=variants)
 
+    except ValueError as e:
+        raise HTTPException(status_code=404, detail=str(e))
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@app.post("/api/sessions/{session_id}/generate-batch", response_model=BatchGenerateResponse)
+async def generate_batch_images(session_id: str, count: int = 4):
+    """Generate multiple images in parallel based on the current session's prompt."""
+    try:
+        if count < 1 or count > 4:
+            raise HTTPException(status_code=400, detail="Count must be between 1 and 4")
+
+        # Get the agent and current prompt
+        agent = agent_service.session_manager.get(session_id)
+
+        # Build the base prompt
+        from image_gen_agent.prompt_builder import PromptBuilder
+        prompt_builder = PromptBuilder()
+        base_prompt = prompt_builder.build(agent.session.intent)
+
+        # Create slightly varied prompts for each image to ensure variety
+        varied_prompts = [
+            f"{base_prompt} (variation {i+1})"
+            for i in range(count)
+        ]
+
+        import asyncio
+
+        async def generate_single_image(prompt: str, index: int):
+            try:
+                # Create a temporary agent for parallel generation
+                from image_gen_agent.linkapi_image_client import LinkAPIImageClient
+                from image_gen_agent.config import LINK_API_KEY, IMAGE_MODEL
+
+                api_client = LinkAPIImageClient(api_key=LINK_API_KEY, model=IMAGE_MODEL)
+
+                # Generate the image
+                response = api_client.generate(prompt=prompt)
+
+                if response.is_success and response.image_url:
+                    return response.image_url
+                return None
+            except Exception as e:
+                print(f"Error generating image {index}: {e}")
+                return None
+
+        # Generate all images in parallel
+        tasks = [generate_single_image(prompt, i) for i, prompt in enumerate(varied_prompts)]
+        results = await asyncio.gather(*tasks)
+
+        # Filter out failed generations
+        image_urls = [url for url in results if url is not None]
+
+        if len(image_urls) == 0:
+            raise HTTPException(status_code=500, detail="Failed to generate any images")
+
+        return BatchGenerateResponse(
+            image_urls=image_urls,
+            prompt=base_prompt,
+            count=len(image_urls)
+        )
+
+    except HTTPException:
+        raise
     except ValueError as e:
         raise HTTPException(status_code=404, detail=str(e))
     except Exception as e:

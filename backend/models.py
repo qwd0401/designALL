@@ -49,3 +49,9 @@ class VariantImage(BaseModel):
 
 class VariantsResponse(BaseModel):
     variants: List[VariantImage]
+
+
+class BatchGenerateResponse(BaseModel):
+    image_urls: List[str]
+    prompt: str
+    count: int

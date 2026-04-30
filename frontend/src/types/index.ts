@@ -61,3 +61,9 @@ export interface HistoryItem {
     [key: string]: string | undefined
   }
 }
+
+export interface BatchGenerateResponse {
+  image_urls: string[]
+  prompt: string
+  count: number
+}

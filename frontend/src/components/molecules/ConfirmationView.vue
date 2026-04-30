@@ -86,23 +86,58 @@ const stats = computed(() => {
         </div>
 
         <div class="actions">
-          <Button
-            size="lg"
-            full-width
-            :loading="isLoading"
-            @click="$emit('confirm')"
-          >
-            <template #default>
-              <span class="btn-content">
-                <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                  <polygon points="5 3 19 12 5 21 5 3" />
-                </svg>
-                开始生成图片
-              </span>
-            </template>
-          </Button>
+          <div class="generate-options" :class="{ expanded: showBatchSelector }">
+            <Button
+              size="lg"
+              full-width
+              :loading="isLoading"
+              @click="$emit('batch-generate', batchCount)"
+              <template #default>
+                <span class="btn-content">
+                  <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <polygon points="5 3 19 12 5 21 5 3" />
+                  </svg>
+                  生成图片
+                  <span v-if="batchCount > 1" class="count-badge">×{{ batchCount }}</span>
+                </span>
+              </template>
+            </Button>
 
-          <p class="hint">点击按钮后，AI 将根据描述生成图片</p>
+            <Button
+              variant="secondary"
+              size="sm"
+              @click="toggleBatchSelector"
+            >
+              <template #default>
+                <span class="btn-content">
+                  <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <rect x="3" y="3" width="18" height="18" rx="2" ry="2" />
+                    <line x1="12" y1="8" x2="12" y2="16" />
+                    <line x1="8" y1="12" x2="16" y2="12" />
+                  </svg>
+                  {{ showBatchSelector ? '收起' : '批量生成' }}
+                </span>
+              </template>
+            </Button>
+          </div>
+
+          <div v-if="showBatchSelector" class="batch-selector">
+            <label class="batch-label">生成数量</label>
+            <div class="batch-options">
+              <button
+                v-for="n in 4"
+                :key="n"
+                class="batch-option"
+                :class="{ active: batchCount === n }"
+                @click="batchCount = n"
+              >
+                {{ n }}
+              </button>
+            </div>
+            <p class="batch-hint">同时生成 {{ batchCount }} 张图片，可选择最佳结果</p>
+          </div>
+
+          <p v-else class="hint">点击按钮后，AI 将根据描述生成图片</p>
         </div>
       </div>
     </Card>
@@ -296,6 +331,95 @@ const stats = computed(() => {
   flex-direction: column;
   gap: var(--spacing-3);
   padding-top: var(--spacing-2);
+}
+
+.generate-options {
+  display: flex;
+  gap: var(--spacing-2);
+  align-items: stretch;
+}
+
+.generate-options > :first-child {
+  flex: 1;
+}
+
+.count-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 var(--spacing-2);
+  background: oklch(0.558 0.166 277);
+  color: white;
+  border-radius: var(--borders-radius-sm);
+  font-size: var(--typography-fontSize-xs);
+  font-weight: 600;
+  margin-left: var(--spacing-1);
+}
+
+.batch-selector {
+  padding: var(--spacing-4);
+  background: oklch(0.558 0.166 277 / 0.04);
+  border: 1px solid oklch(0.558 0.166 277 / 0.1);
+  border-radius: var(--borders-radius-lg);
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-3);
+  animation: slideDown 0.3s ease;
+}
+
+@keyframes slideDown {
+  from {
+    opacity: 0;
+    transform: translateY(-10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.batch-label {
+  font-size: var(--typography-fontSize-sm);
+  font-weight: 600;
+  color: var(--colors-neutral-700);
+}
+
+.batch-options {
+  display: flex;
+  gap: var(--spacing-2);
+}
+
+.batch-option {
+  flex: 1;
+  padding: var(--spacing-3) var(--spacing-4);
+  background: oklch(1 0 0 / 0.5);
+  border: 1px solid var(--colors-neutral-200);
+  border-radius: var(--borders-radius-md);
+  font-size: var(--typography-fontSize-base);
+  font-weight: 600;
+  color: var(--colors-neutral-700);
+  cursor: pointer;
+  transition: all var(--animation-duration-fast) var(--animation-easing-smooth);
+}
+
+.batch-option:hover {
+  background: oklch(1 0 0);
+  border-color: oklch(0.558 0.166 277 / 0.3);
+  box-shadow: 0 2px 8px oklch(0.558 0.166 277 / 0.1);
+}
+
+.batch-option.active {
+  background: oklch(0.558 0.166 277);
+  border-color: oklch(0.558 0.166 277);
+  color: white;
+  box-shadow: 0 4px 12px oklch(0.558 0.166 277 / 0.3);
+}
+
+.batch-hint {
+  font-size: var(--typography-fontSize-xs);
+  color: var(--colors-neutral-500);
+  margin: 0;
+  text-align: center;
 }
 
 .btn-content {

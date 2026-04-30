@@ -16,6 +16,8 @@ const initialState: AgentState = {
 const variants = ref<VariantImage[]>([])
 const showVariants = ref(false)
 const isGeneratingVariants = ref(false)
+const batchImageUrls = ref<string[]>([])
+const isBatchGenerating = ref(false)
 
 export function useAgent() {
   const state = reactive<AgentState>({ ...initialState })
@@ -117,6 +119,40 @@ export function useAgent() {
     showVariants.value = false
   }
 
+  async function generateBatch(count: number = 4) {
+    if (!state.sessionId) return
+    isBatchGenerating.value = true
+    batchImageUrls.value = []
+    state.flowState = 'GENERATING'
+    try {
+      const result = await api.generateBatch(state.sessionId, count)
+      batchImageUrls.value = result.image_urls
+      state.flowState = 'DONE'
+      // Save first image to history
+      if (result.image_urls.length > 0) {
+        historyService.addItem({
+          prompt: result.prompt || 'Batch generated images',
+          imageUrl: result.image_urls[0],
+          parameters: { batchCount: String(result.count) }
+        })
+      }
+    } catch (e) {
+      state.error = String(e)
+      state.flowState = 'ERROR'
+    } finally {
+      isBatchGenerating.value = false
+    }
+  }
+
+  function selectBatchImage(url: string) {
+    state.imageUrl = url
+    batchImageUrls.value = []
+  }
+
+  function closeBatchView() {
+    batchImageUrls.value = []
+  }
+
   async function reset() {
     if (state.sessionId) {
       try {
@@ -149,11 +185,16 @@ export function useAgent() {
     variants,
     showVariants,
     isGeneratingVariants,
+    batchImageUrls,
+    isBatchGenerating,
     submitInput,
     submitClarification,
     generateVariants,
     selectVariant,
     closeVariants,
+    generateBatch,
+    selectBatchImage,
+    closeBatchView,
     reset,
     createSession,
     selectFromHistory
