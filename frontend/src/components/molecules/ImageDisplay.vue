@@ -18,6 +18,8 @@ const emit = defineEmits<{
 
 const isLoaded = ref(false)
 const isZoomed = ref(false)
+const showShareMenu = ref(false)
+const copied = ref(false)
 
 function onImageLoad() {
   isLoaded.value = true
@@ -25,6 +27,59 @@ function onImageLoad() {
 
 function toggleZoom() {
   isZoomed.value = !isZoomed.value
+}
+
+function toggleShareMenu() {
+  showShareMenu.value = !showShareMenu.value
+}
+
+async function shareNative() {
+  try {
+    const response = await fetch(props.imageUrl)
+    const blob = await response.blob()
+    const file = new File([blob], 'generated-image.png', { type: 'image/png' })
+
+    if (navigator.share) {
+      await navigator.share({
+        title: 'AI Generated Image',
+        text: props.prompt || 'Check out this AI generated image!',
+        files: [file]
+      })
+    }
+  } catch (err) {
+    console.error('Share failed:', err)
+  }
+  showShareMenu.value = false
+}
+
+function shareTwitter() {
+  const text = encodeURIComponent(props.prompt || 'Check out this AI generated image!')
+  const url = encodeURIComponent(window.location.href)
+  window.open(`https://twitter.com/intent/tweet?text=${text}&url=${url}`, '_blank')
+  showShareMenu.value = false
+}
+
+async function copyImageToClipboard() {
+  try {
+    const response = await fetch(props.imageUrl)
+    const blob = await response.blob()
+    await navigator.clipboard.write([
+      new ClipboardItem({ 'image/png': blob })
+    ])
+    copied.value = true
+    setTimeout(() => copied.value = false, 2000)
+  } catch (err) {
+    console.error('Copy failed:', err)
+    // Fallback: copy the URL
+    try {
+      await navigator.clipboard.writeText(props.imageUrl)
+      copied.value = true
+      setTimeout(() => copied.value = false, 2000)
+    } catch (e) {
+      console.error('Fallback copy failed:', e)
+    }
+  }
+  showShareMenu.value = false
 }
 
 async function downloadImage() {
@@ -55,6 +110,38 @@ async function downloadImage() {
             <h2 class="title">您的 AI 图片</h2>
           </div>
           <div class="header-actions">
+            <button class="icon-btn" title="分享" @click="toggleShareMenu">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <circle cx="18" cy="5" r="3" />
+                <circle cx="6" cy="12" r="3" />
+                <circle cx="18" cy="19" r="3" />
+                <line x1="8.59" y1="13.51" x2="15.42" y2="17.49" />
+                <line x1="15.41" y1="6.51" x2="8.59" y2="10.49" />
+              </svg>
+            </button>
+            <div v-if="showShareMenu" class="share-menu">
+              <button class="share-option" @click="shareNative">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M4 12v8a2 2 0 002 2h12a2 2 0 002-2v-8" />
+                  <polyline points="16 6 12 2 8 6" />
+                  <line x1="12" y1="2" x2="12" y2="15" />
+                </svg>
+                <span>系统分享</span>
+              </button>
+              <button class="share-option" @click="shareTwitter">
+                <svg viewBox="0 0 24 24" fill="currentColor">
+                  <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z" />
+                </svg>
+                <span>分享到 X</span>
+              </button>
+              <button class="share-option" @click="copyImageToClipboard">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <rect x="9" y="9" width="13" height="13" rx="2" ry="2" />
+                  <path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1" />
+                </svg>
+                <span>{{ copied ? '已复制!' : '复制图片' }}</span>
+              </button>
+            </div>
             <button class="icon-btn" title="下载图片" @click="downloadImage">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                 <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4" />
@@ -179,6 +266,63 @@ async function downloadImage() {
 .header-actions {
   display: flex;
   gap: var(--spacing-2);
+  position: relative;
+}
+
+.share-menu {
+  position: absolute;
+  top: calc(100% + var(--spacing-2));
+  right: 0;
+  background: oklch(1 0 0 / 0.95);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid var(--colors-neutral-200);
+  border-radius: var(--borders-radius-lg);
+  padding: var(--spacing-2);
+  min-width: 180px;
+  box-shadow: 0 20px 50px oklch(0 0 0 / 0.15);
+  animation: slideIn 0.2s ease;
+  z-index: 100;
+}
+
+@keyframes slideIn {
+  from {
+    opacity: 0;
+    transform: translateY(-10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.share-option {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-3);
+  width: 100%;
+  padding: var(--spacing-3);
+  border: none;
+  background: transparent;
+  border-radius: var(--borders-radius-md);
+  cursor: pointer;
+  transition: all var(--animation-duration-fast);
+  color: var(--colors-neutral-700);
+  font-size: var(--typography-fontSize-sm);
+}
+
+.share-option:hover {
+  background: oklch(0.558 0.166 277 / 0.08);
+}
+
+.share-option svg {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+}
+
+.share-option svg[viewBox="0 0 24 24"][fill="currentColor"] {
+  fill: currentColor;
 }
 
 .icon-btn {
