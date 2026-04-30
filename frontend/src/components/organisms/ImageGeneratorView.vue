@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { ref } from 'vue'
 import { useAgent } from '../../composables/useAgent'
 import TextInputForm from '../molecules/TextInputForm.vue'
 import ClarificationForm from '../molecules/ClarificationForm.vue'
@@ -7,22 +6,8 @@ import GeneratingView from '../molecules/GeneratingView.vue'
 import ImageDisplay from '../molecules/ImageDisplay.vue'
 import ErrorView from '../molecules/ErrorView.vue'
 import VariantGallery from '../molecules/VariantGallery.vue'
-import HistoryView from '../molecules/HistoryView.vue'
 import TransitionWrapper from '../atoms/TransitionWrapper.vue'
-import type { HistoryItem } from '../../types'
-
-const { state, variants, showVariants, isGeneratingVariants, submitInput, submitClarification, generateVariants, selectVariant, closeVariants, reset, selectFromHistory } = useAgent()
-
-const showHistory = ref(false)
-
-function handleHistorySelect(item: HistoryItem) {
-  selectFromHistory(item)
-  showHistory.value = false
-}
-
-function toggleHistory() {
-  showHistory.value = !showHistory.value
-}
+const { state, variants, showVariants, isGeneratingVariants, submitInput, submitClarification, generateVariants, selectVariant, closeVariants, reset } = useAgent()
 
 const stepLabels: Record<string, string> = {
   INIT: '输入描述',
@@ -57,15 +42,6 @@ const stepIcons: Record<string, string> = {
         </div>
         <h1 class="title">AI 图片生成器</h1>
         <p class="subtitle">描述你想要生成的图片，AI 会帮你实现创意</p>
-
-        <button class="history-toggle" :class="{ active: showHistory }" @click="toggleHistory">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <path d="M12 2a10 10 0 100 20 10 10 0 000-20z"/>
-            <path d="M12 6v6l4 2"/>
-          </svg>
-          <span>历史记录</span>
-          <span v-if="showHistory" class="active-indicator"/>
-        </button>
 
         <div v-if="state.flowState !== 'ERROR'" class="steps">
           <div
@@ -137,13 +113,6 @@ const stepIcons: Record<string, string> = {
         </TransitionWrapper>
       </main>
     </div>
-
-    <!-- History Panel -->
-    <HistoryView
-      v-if="showHistory"
-      @select="handleHistorySelect"
-      @close="showHistory = false"
-    />
   </div>
 </template>
 
