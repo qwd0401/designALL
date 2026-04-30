@@ -4,6 +4,7 @@ import Button from '../atoms/Button.vue'
 import Card from '../atoms/Card.vue'
 import TextArea from '../atoms/TextArea.vue'
 import TransitionWrapper from '../atoms/TransitionWrapper.vue'
+import TemplatesGallery from './TemplatesGallery.vue'
 import { api } from '../../services/api'
 
 const props = defineProps<{
@@ -115,6 +116,8 @@ function useExample(prompt: string) {
           </Button>
         </div>
       </form>
+
+      <TemplatesGallery @select="useExample" />
     </Card>
   </TransitionWrapper>
 </template>

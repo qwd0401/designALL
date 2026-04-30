@@ -26,3 +26,16 @@ export interface SessionResponse {
   image_url?: string
   error?: string
 }
+
+export interface Template {
+  id: string
+  title: string
+  description: string
+  icon: string
+  prompt: string
+  category: string
+}
+
+export interface TemplatesResponse {
+  templates: Template[]
+}

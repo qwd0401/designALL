@@ -1,0 +1,82 @@
+[
+  {
+    "id": "logo-design",
+    "title": "Logo设计",
+    "description": "现代简约的品牌Logo设计",
+    "icon": "🎯",
+    "prompt": "一个现代简约的品牌Logo设计，几何图形组合，渐变蓝紫色调，适合科技公司，矢量风格，白色背景，高清矢量",
+    "category": "design"
+  },
+  {
+    "id": "social-post",
+    "title": "社交媒体帖子",
+    "description": "适合Instagram、小红书等平台的精美配图",
+    "icon": "📱",
+    "prompt": "一张精美的社交媒体配图，展示一杯咖啡和一本打开的书，柔和的自然光线，暖色调，Instagram风格，4K高清",
+    "category": "social"
+  },
+  {
+    "id": "avatar",
+    "title": "个性头像",
+    "description": "独特的个人头像，适合各社交平台使用",
+    "icon": "👤",
+    "prompt": "一个卡通风格的可爱动物头像，大眼睛，柔和的色彩，简约背景，适合用作社交媒体头像，高清",
+    "category": "avatar"
+  },
+  {
+    "id": "greeting-card",
+    "title": "贺卡设计",
+    "description": "节日祝福、生日贺卡等精美设计",
+    "icon": "💌",
+    "prompt": "一张精美的生日贺卡设计，包含蛋糕、气球和彩带元素，温馨的粉色调，优雅的花体字，高品质插画风格",
+    "category": "card"
+  },
+  {
+    "id": "product-showcase",
+    "title": "产品展示",
+    "description": "电商产品图，专业商业摄影风格",
+    "icon": "📦",
+    "prompt": "一张专业的产品展示图，展示一款现代简约的智能手表，放在光滑的大理石台面上，柔和的工作室灯光，浅灰色背景，商业摄影风格，8K高清",
+    "category": "product"
+  },
+  {
+    "id": "landscape",
+    "title": "风景壁纸",
+    "description": "壮丽的自然风光，适合桌面壁纸",
+    "icon": "🏔️",
+    "prompt": "一幅壮丽的山川风景，雪山在远处耸立，前景是翠绿的草原和野花，蓝天白云，黄金时段的光线，全景构图，适合作为桌面壁纸，超高清8K",
+    "category": "wallpaper"
+  },
+  {
+    "id": "food-photo",
+    "title": "美食摄影",
+    "description": "诱人的美食照片，适合餐厅宣传",
+    "icon": "🍜",
+    "prompt": "一张令人垂涎的美食照片，展示一碗热气腾腾的日式拉面，溏心蛋、叉烧肉片、海苔和葱花，俯拍角度，木质餐桌背景，自然光，美食杂志摄影风格",
+    "category": "food"
+  },
+  {
+    "id": "illustration",
+    "title": "儿童插画",
+    "description": "可爱温馨的儿童绘本风格插画",
+    "icon": "🎨",
+    "prompt": "一幅温馨的儿童绘本风格插画，展示一只小兔子在森林里采蘑菇，周围是色彩鲜艳的蘑菇和花朵，柔和的水彩风格，明亮的色彩，适合儿童读物，高清",
+    "category": "illustration"
+  },
+  {
+    "id": "fashion",
+    "title": "时尚穿搭",
+    "description": "潮流服饰搭配展示",
+    "icon": "👗",
+    "prompt": "一张时尚穿搭展示图，模特穿着现代简约的街头风格服装， Oversized 卫衣搭配修身牛仔裤和白色运动鞋，城市街道背景，街拍风格，自然光线，时尚杂志质感",
+    "category": "fashion"
+  },
+  {
+    "id": "poster",
+    "title": "活动海报",
+    "description": "音乐会、展览等活动宣传海报",
+    "icon": "🎭",
+    "prompt": "一张现代简约的音乐会海报设计，深色背景上展示抽象的音波图形，霓虹紫和电光蓝的渐变色彩，大胆的现代字体，几何形状装饰，专业海报设计，高清印刷质量",
+    "category": "poster"
+  }
+]

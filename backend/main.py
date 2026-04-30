@@ -6,6 +6,8 @@ from .config import LINK_API_KEY
 from pydantic import BaseModel
 from typing import Dict, List
 from image_gen_agent.llm_client import LinkAPILLMClient, LLMMessage
+import json
+import os
 
 app = FastAPI(title="AI Image Generator API")
 
@@ -101,6 +103,35 @@ async def get_prompt_suggestions():
         return {"prompts": clean[:4] if clean else default_prompts}
     except Exception:
         return {"prompts": default_prompts}
+
+class Template(BaseModel):
+    id: str
+    title: str
+    description: str
+    icon: str
+    prompt: str
+    category: str
+
+
+class TemplatesResponse(BaseModel):
+    templates: List[Template]
+
+
+def load_templates() -> List[Template]:
+    templates_path = os.path.join(os.path.dirname(__file__), 'templates.json')
+    with open(templates_path, 'r', encoding='utf-8') as f:
+        data = json.load(f)
+    return [Template(**item) for item in data]
+
+
+@app.get("/api/templates", response_model=TemplatesResponse)
+async def get_templates():
+    try:
+        templates = load_templates()
+        return TemplatesResponse(templates=templates)
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Failed to load templates: {str(e)}")
+
 
 if __name__ == "__main__":
     import uvicorn

@@ -1,4 +1,4 @@
-import type { SessionResponse } from '../types'
+import type { SessionResponse, TemplatesResponse } from '../types'
 
 // 开发环境用本地地址，生产环境用相对路径（通过 nginx 代理）
 const API_BASE = import.meta.env.DEV ? 'http://localhost:8001' : ''
@@ -49,6 +49,11 @@ export const api = {
 
   async getSuggestions(): Promise<{ prompts: string[] }> {
     const res = await fetch(`${API_BASE}/api/prompts/suggestions`)
+    return res.json()
+  },
+
+  async getTemplates(): Promise<TemplatesResponse> {
+    const res = await fetch(`${API_BASE}/api/templates`)
     return res.json()
   }
 }
