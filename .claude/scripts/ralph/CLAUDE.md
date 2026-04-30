@@ -102,3 +102,21 @@ If there are still stories with `passes: false`, end your response normally (ano
 - Commit frequently
 - Keep CI green
 - Read the Codebase Patterns section in progress.txt before starting
+
+## Auto-confirm PRD
+
+If the `--auto-confirm-prd` flag is set, you should:
+1. Skip asking for user confirmation when updating prd.json
+2. Automatically commit changes to prd.json and progress.txt
+3. Continue to the next story without waiting for user approval
+
+This flag is used for autonomous operation in CI/CD pipelines or when running Ralph in batch mode.
+
+## Auto Progress
+
+If the `--auto-progress` flag is set, the script will automatically:
+1. Update progress.txt after each iteration
+2. Record timestamp, tool used, and completion status
+3. Append progress entries without overwriting existing content
+
+This is useful for tracking long-running Ralph sessions and debugging iteration issues.
