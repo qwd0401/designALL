@@ -1,3 +1,20 @@
 # Ralph Progress Log
 Started: Fri May  1 01:25:57 CST 2026
 ---
+
+## [2026-05-01] - US-028
+- Implemented privacy-first analytics service
+- Added Do Not Track respect (navigator.doNotTrack)
+- Tracking events: API calls, generation duration, feature usage
+- Integrated into useAgent composable (generation tracking)
+- Integrated into api.ts (API call tracking)
+- Files changed:
+  - frontend/src/services/analytics.ts (new)
+  - frontend/src/services/api.ts (integrated tracking)
+  - frontend/src/composables/useAgent.ts (integrated tracking)
+- **Learnings for future iterations:**
+  - navigator.doNotTrack API has browser compatibility issues
+  - Window.doNotTrack vs navigator.doNotTrack - cast to any for safety
+  - Analytics should be non-blocking and fail silently
+  - Keep event queue bounded (last 100 events in memory)
+---

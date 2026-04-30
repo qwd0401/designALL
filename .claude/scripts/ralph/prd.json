@@ -43,8 +43,9 @@
       ],
       "priority": 1,
       "phase": "Phase 5 - Production Polish",
-      "passes": false,
-      "notes": ""
+      "passes": true,
+      "completedAt": "2026-05-01",
+      "notes": "Implemented - ErrorBoundary component with onErrorCaptured, error state management, retry/reload actions, dev mode stack traces. Wrapped ImageGeneratorView main content."
     },
     {
       "id": "US-024",
@@ -59,8 +60,9 @@
       ],
       "priority": 2,
       "phase": "Phase 5 - Production Polish",
-      "passes": false,
-      "notes": ""
+      "passes": true,
+      "completedAt": "2026-05-01",
+      "notes": "Implemented - fetchWithRetry with exponential backoff (1s, 2s, 4s), max 3 retries, abort on 4xx errors. Applied to createSession, generate, enhancePrompt."
     },
     {
       "id": "US-025",

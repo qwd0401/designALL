@@ -3,16 +3,67 @@ import { useAnalytics } from './analytics'
 
 const API_BASE = import.meta.env.DEV ? 'http://localhost:8001' : ''
 
+// Retry configuration
+const MAX_RETRIES = 3
+const BASE_DELAY = 1000 // 1 second
+
 // Track API calls for analytics
 function trackApiCall(action: string, success: boolean, duration: number) {
   const { trackEvent } = useAnalytics()
   trackEvent('api', action, success ? 'success' : 'failed', duration)
 }
 
+// Delay helper
+function delay(ms: number): Promise<void> {
+  return new Promise(resolve => setTimeout(resolve, ms))
+}
+
+// Determine if error is retryable (4xx client errors should not retry)
+function isRetryableError(res: Response): boolean {
+  return res.status >= 500 || res.status === 429
+}
+
+// Retry wrapper for fetch calls
+async function fetchWithRetry(
+  url: string,
+  options: RequestInit = {},
+  retries: number = MAX_RETRIES
+): Promise<Response> {
+  let lastError: Error | null = null
+
+  for (let attempt = 0; attempt <= retries; attempt++) {
+    try {
+      const res = await fetch(url, {
+        ...options,
+        headers: {
+          'Content-Type': 'application/json',
+          ...options.headers
+        }
+      })
+
+      // Don't retry on success or non-retryable errors
+      if (res.ok || !isRetryableError(res) || attempt >= retries) {
+        return res
+      }
+
+      // Retryable error - wait with exponential backoff
+      const backoffDelay = BASE_DELAY * Math.pow(2, attempt)
+      await delay(backoffDelay)
+    } catch (e) {
+      lastError = e as Error
+      if (attempt >= retries) throw lastError
+      const backoffDelay = BASE_DELAY * Math.pow(2, attempt)
+      await delay(backoffDelay)
+    }
+  }
+
+  throw lastError || new Error('Max retries exceeded')
+}
+
 export const api = {
   async createSession(): Promise<SessionResponse> {
     const start = Date.now()
-    const res = await fetch(`${API_BASE}/api/sessions`, { method: 'POST' })
+    const res = await fetchWithRetry(`${API_BASE}/api/sessions`, { method: 'POST' })
     trackApiCall('createSession', res.ok, Date.now() - start)
     return res.json()
   },
@@ -46,7 +97,7 @@ export const api = {
 
   async generate(sessionId: string): Promise<SessionResponse> {
     const start = Date.now()
-    const res = await fetch(`${API_BASE}/api/sessions/${sessionId}/generate`, {
+    const res = await fetchWithRetry(`${API_BASE}/api/sessions/${sessionId}/generate`, {
       method: 'POST'
     })
     trackApiCall('generate', res.ok, Date.now() - start)
@@ -82,9 +133,8 @@ export const api = {
   },
 
   async enhancePrompt(prompt: string): Promise<EnhancePromptResponse> {
-    const res = await fetch(`${API_BASE}/api/enhance-prompt`, {
+    const res = await fetchWithRetry(`${API_BASE}/api/enhance-prompt`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ prompt })
     })
     return res.json()
