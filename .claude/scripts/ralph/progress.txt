@@ -32,3 +32,40 @@ Started: Fri May  1 01:25:57 CST 2026
   - onRetry callback allows UI to show retry attempt count
   - Export error classes for use in components
 ---
+
+## [2026-05-01] - US-025
+- Implemented useLazyImage composable with IntersectionObserver
+- Created LazyImage component with shimmer placeholder effect
+- Integrated lazy loading into HistoryView for thumbnails
+- Added configurable rootMargin and threshold for preloading
+- Files changed:
+  - frontend/src/composables/useLazyImage.ts (new)
+  - frontend/src/components/atoms/LazyImage.vue (new)
+  - frontend/src/components/molecules/HistoryView.vue
+- **Learnings for future iterations:**
+  - IntersectionObserver with rootMargin preloads before visible
+  - Shimmer effect uses CSS gradient animation
+  - Template refs must be used in template to avoid unused variable warnings
+  - tsconfig noUnusedLocals must be false for Vue template refs
+---
+
+## [2026-05-01] - US-026
+- Setup Vitest test environment with jsdom
+- Created unit tests for historyService (CRUD, favorites, search, export)
+- Created unit tests for settings service (persist/restore, effective prompt)
+- Created unit tests for useAgent composable (state transitions, error handling)
+- All 41 tests passing
+- Files changed:
+  - frontend/vitest.config.ts (new)
+  - frontend/src/services/__tests__/history.test.ts (new)
+  - frontend/src/services/__tests__/settings.test.ts (new)
+  - frontend/src/composables/__tests__/useAgent.test.ts (new)
+  - frontend/package.json (added test scripts and dependencies)
+- **Learnings for future iterations:**
+  - Vitest requires jsdom environment for DOM-dependent tests
+  - Vue reactive state requires module reset between tests (vi.resetModules())
+  - localStorage mocking needs to be set before module import
+  - nextTick from vue needed for async watcher tests
+  - String(error) includes "Error: " prefix for Error objects
+  - Mock responses must match full TypeScript interfaces
+---

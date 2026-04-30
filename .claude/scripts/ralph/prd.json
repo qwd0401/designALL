@@ -94,8 +94,9 @@
       ],
       "priority": 4,
       "phase": "Phase 5 - Production Polish",
-      "passes": false,
-      "notes": ""
+      "passes": true,
+      "completedAt": "2026-05-01",
+      "notes": "Implemented - Vitest setup with jsdom environment, tests for historyService (CRUD, favorites, search), settings service (persist/restore, effective prompt), useAgent composable (state transitions, error handling, variants, batch, remix)"
     },
     {
       "id": "US-027",
