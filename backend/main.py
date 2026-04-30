@@ -1,6 +1,6 @@
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
-from .models import ProcessInputRequest, ClarifyRequest, ModifyRequest, SessionResponse
+from .models import ProcessInputRequest, ClarifyRequest, ModifyRequest, SessionResponse, VariantsResponse, VariantImage
 from .agent_service import AgentService
 from .config import LINK_API_KEY
 from pydantic import BaseModel
@@ -74,6 +74,67 @@ async def generate_image(session_id: str):
     try:
         result = agent_service.generate(session_id)
         return result
+    except ValueError as e:
+        raise HTTPException(status_code=404, detail=str(e))
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@app.post("/api/sessions/{session_id}/variants", response_model=VariantsResponse)
+async def generate_variants(session_id: str):
+    """Generate 3 variant images based on the current session's prompt."""
+    try:
+        # Get the agent and current prompt
+        agent = agent_service.session_manager.get(session_id)
+
+        # Build the base prompt
+        from image_gen_agent.prompt_builder import PromptBuilder
+        prompt_builder = PromptBuilder()
+        base_prompt = prompt_builder.build(agent.session.intent)
+
+        # Generate 3 variants with modified prompts
+        variant_prompts = [
+            f"{base_prompt}, similar but with different composition and angle",
+            f"{base_prompt}, similar but with different lighting and mood",
+            f"{base_prompt}, similar but with different perspective and details"
+        ]
+
+        import asyncio
+
+        async def generate_single_variant(prompt: str, index: int):
+            try:
+                # Create a temporary agent for parallel generation
+                from image_gen_agent.linkapi_image_client import LinkAPIImageClient
+                from image_gen_agent.config import LINK_API_KEY, IMAGE_MODEL
+
+                api_client = LinkAPIImageClient(api_key=LINK_API_KEY, model=IMAGE_MODEL)
+
+                # Generate the image
+                response = api_client.generate(prompt=prompt)
+
+                if response.is_success and response.image_url:
+                    return {
+                        "id": f"variant-{index + 1}",
+                        "image_url": response.image_url,
+                        "prompt": prompt
+                    }
+                return None
+            except Exception as e:
+                print(f"Error generating variant {index}: {e}")
+                return None
+
+        # Generate all variants in parallel
+        tasks = [generate_single_variant(prompt, i) for i, prompt in enumerate(variant_prompts)]
+        results = await asyncio.gather(*tasks)
+
+        # Filter out failed generations
+        variants = [v for v in results if v is not None]
+
+        if len(variants) == 0:
+            raise HTTPException(status_code=500, detail="Failed to generate any variants")
+
+        return VariantsResponse(variants=variants)
+
     except ValueError as e:
         raise HTTPException(status_code=404, detail=str(e))
     except Exception as e:

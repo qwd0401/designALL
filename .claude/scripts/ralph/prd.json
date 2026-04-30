@@ -1,0 +1,90 @@
+{
+  "project": "AI Image Generator",
+  "branchName": "ralph/enhancements",
+  "description": "AI Image Generator with smart intent clarification and GPT-Image-2 generation",
+  "userStories": [
+    {
+      "id": "US-001",
+      "title": "Add prompt templates library",
+      "description": "As a user, I want to choose from common prompt templates to quickly generate images for typical use cases like social media posts, avatars, and cards.",
+      "acceptanceCriteria": [
+        "Create templates.json file with 10+ common prompt templates",
+        "Add GET /api/templates endpoint to serve templates",
+        "Frontend displays templates gallery with preview cards",
+        "Clicking template pre-fills the input field",
+        "Typecheck passes"
+      ],
+      "priority": 1,
+      "passes": true,
+      "notes": "Implemented - 11 templates available, backend API complete, frontend integration done, TypeScript errors fixed"
+    },
+    {
+      "id": "US-002",
+      "title": "Add image variant generation",
+      "description": "As a user, I want to generate variations of an already-generated image to get similar but different results.",
+      "acceptanceCriteria": [
+        "Add 'Generate Variants' button to image display view",
+        "Modify prompt with variation hints like 'similar but different'",
+        "Generate 3 variant images in parallel",
+        "Display variant gallery for user selection",
+        "Typecheck passes",
+        "Verify in browser using dev-browser skill"
+      ],
+      "priority": 2,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-003",
+      "title": "Add generation history",
+      "description": "As a user, I want to view my generation history and reuse previous prompts to generate similar images.",
+      "acceptanceCriteria": [
+        "Create HistoryItem model with prompt, parameters, image_url, timestamp",
+        "Store generation history in localStorage (frontend)",
+        "Add History view accessible from sidebar/menu",
+        "Display history items with thumbnail, prompt preview, date",
+        "Clicking history item pre-fills form with previous parameters",
+        "Add 'Clear History' option",
+        "Typecheck passes",
+        "Verify in browser using dev-browser skill"
+      ],
+      "priority": 3,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-004",
+      "title": "Add batch generation support",
+      "description": "As a user, I want to generate multiple images at once so I can choose the best one from multiple options.",
+      "acceptanceCriteria": [
+        "Add 'Number of images' selector (1-4) in confirmation view",
+        "Modify generate endpoint to support n parameter",
+        "Generate multiple images in parallel",
+        "Display all generated images in a grid layout",
+        "Add download all as zip option",
+        "Typecheck passes",
+        "Verify in browser using dev-browser skill"
+      ],
+      "priority": 4,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-005",
+      "title": "Add export and share functionality",
+      "description": "As a user, I want to share generated images to social media or copy a shareable link to share with others.",
+      "acceptanceCriteria": [
+        "Add share button to image display view",
+        "Support native Web Share API on mobile",
+        "Generate shareable link with image preview (og:image)",
+        "Add one-click share to Twitter/X button",
+        "Add copy image to clipboard option",
+        "Typecheck passes",
+        "Verify in browser using dev-browser skill"
+      ],
+      "priority": 5,
+      "passes": false,
+      "notes": ""
+    }
+  ]
+}

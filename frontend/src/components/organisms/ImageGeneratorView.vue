@@ -5,9 +5,10 @@ import ClarificationForm from '../molecules/ClarificationForm.vue'
 import GeneratingView from '../molecules/GeneratingView.vue'
 import ImageDisplay from '../molecules/ImageDisplay.vue'
 import ErrorView from '../molecules/ErrorView.vue'
+import VariantGallery from '../molecules/VariantGallery.vue'
 import TransitionWrapper from '../atoms/TransitionWrapper.vue'
 
-const { state, submitInput, submitClarification, reset } = useAgent()
+const { state, variants, showVariants, isGeneratingVariants, submitInput, submitClarification, generateVariants, selectVariant, closeVariants, reset } = useAgent()
 
 const stepLabels: Record<string, string> = {
   INIT: '输入描述',
@@ -89,10 +90,20 @@ const stepIcons: Record<string, string> = {
 
           <GeneratingView v-else-if="state.flowState === 'GENERATING'" />
 
+          <VariantGallery
+            v-else-if="showVariants"
+            :variants="variants"
+            :is-loading="isGeneratingVariants"
+            @select="selectVariant"
+            @close="closeVariants"
+          />
+
           <ImageDisplay
             v-else-if="state.flowState === 'DONE'"
             :image-url="state.imageUrl!"
-            @reset="reset"
+            @regenerate="reset"
+            @new-image="reset"
+            @generate-variants="generateVariants"
           />
 
           <ErrorView

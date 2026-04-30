@@ -39,3 +39,13 @@ class ClarifyRequest(BaseModel):
 
 class ModifyRequest(BaseModel):
     modifications: Dict[str, str]
+
+
+class VariantImage(BaseModel):
+    id: str
+    image_url: str
+    prompt: str
+
+
+class VariantsResponse(BaseModel):
+    variants: List[VariantImage]

@@ -39,3 +39,13 @@ export interface Template {
 export interface TemplatesResponse {
   templates: Template[]
 }
+
+export interface VariantImage {
+  id: string
+  image_url: string
+  prompt: string
+}
+
+export interface VariantsResponse {
+  variants: VariantImage[]
+}

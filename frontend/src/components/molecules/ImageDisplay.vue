@@ -13,6 +13,7 @@ const props = defineProps<{
 const emit = defineEmits<{
   regenerate: []
   newImage: []
+  generateVariants: []
 }>()
 
 const isLoaded = ref(false)
@@ -104,6 +105,19 @@ async function downloadImage() {
                   <path d="M20.49 15a9 9 0 11-2.12-9.36L23 10" />
                 </svg>
                 重新生成
+              </span>
+            </template>
+          </Button>
+          <Button variant="secondary" size="lg" @click="emit('generateVariants')">
+            <template #default>
+              <span class="btn-content">
+                <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <rect x="3" y="3" width="7" height="7" />
+                  <rect x="14" y="3" width="7" height="7" />
+                  <rect x="14" y="14" width="7" height="7" />
+                  <rect x="3" y="14" width="7" height="7" />
+                </svg>
+                生成变体
               </span>
             </template>
           </Button>

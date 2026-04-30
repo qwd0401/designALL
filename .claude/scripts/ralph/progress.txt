@@ -1,0 +1,15 @@
+# Ralph Progress Log
+Started: 2026-04-30
+---
+
+## Codebase Patterns
+
+- Frontend: Vue 3 + TypeScript + Vite, located in `/frontend` directory
+- Backend: FastAPI + Python, located in `/backend` directory
+- Core agent: Python module in `/image_gen_agent` directory
+- Design tokens: Indigo (#6366F1) color scheme with glassmorphism effects
+- API endpoints follow RESTful pattern under `/api` prefix
+- Docker deployment with nginx reverse proxy
+
+---
+

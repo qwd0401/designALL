@@ -1,6 +1,6 @@
-import { reactive } from 'vue'
+import { reactive, ref } from 'vue'
 import { api } from '../services/api'
-import type { AgentState } from '../types'
+import type { AgentState, VariantImage } from '../types'
 
 const initialState: AgentState = {
   sessionId: null,
@@ -11,6 +11,10 @@ const initialState: AgentState = {
   error: null,
   isLoading: false
 }
+
+const variants = ref<VariantImage[]>([])
+const showVariants = ref(false)
+const isGeneratingVariants = ref(false)
 
 export function useAgent() {
   const state = reactive<AgentState>({ ...initialState })
@@ -82,6 +86,30 @@ export function useAgent() {
     }
   }
 
+  async function generateVariants() {
+    if (!state.sessionId) return
+    isGeneratingVariants.value = true
+    variants.value = []
+    try {
+      const result = await api.generateVariants(state.sessionId)
+      variants.value = result.variants
+      showVariants.value = true
+    } catch (e) {
+      state.error = String(e)
+    } finally {
+      isGeneratingVariants.value = false
+    }
+  }
+
+  function selectVariant(variant: VariantImage) {
+    state.imageUrl = variant.image_url
+    showVariants.value = false
+  }
+
+  function closeVariants() {
+    showVariants.value = false
+  }
+
   async function reset() {
     if (state.sessionId) {
       try {
@@ -95,12 +123,21 @@ export function useAgent() {
       ws = null
     }
     Object.assign(state, { ...initialState, sessionId: null })
+    variants.value = []
+    showVariants.value = false
+    isGeneratingVariants.value = false
   }
 
   return {
     state,
+    variants,
+    showVariants,
+    isGeneratingVariants,
     submitInput,
     submitClarification,
+    generateVariants,
+    selectVariant,
+    closeVariants,
     reset,
     createSession
   }
