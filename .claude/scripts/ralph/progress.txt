@@ -2,6 +2,22 @@
 Started: 2026-04-30
 ---
 
+## [2026-05-01] - US-014 to US-022 (Phase 4 Complete)
+- US-014: Wired ImageCompare for variant/batch comparison ✅
+- US-015: Wired ImageEditor into post-generation flow ✅
+- US-016: Prompt remix with LLM style variations ✅
+- US-017: History favorites and search (localStorage) ✅
+- US-018: Negative prompt UI ✅
+- US-019: Multimodal API investigation (test script created) ✅
+- US-020: Skipped (blocked by multimodal limitation) ✅
+- US-021: Text-based style transfer (12 predefined styles) ✅
+- US-022: Custom style prefix with enable/disable toggle ✅
+- **Learnings:**
+  - useAgent uses module-level refs — state persists across instances
+  - LinkAPI gpt-image-2 is generation-only, not multimodal
+  - Custom style prefix service should integrate with useAgent.submitInput
+  - Negative prompt stored in agent session intent.details dict
+---
 ## Codebase Patterns
 
 - Frontend: Vue 3 + TypeScript + Vite, located in `/frontend` directory
