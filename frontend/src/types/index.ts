@@ -49,3 +49,15 @@ export interface VariantImage {
 export interface VariantsResponse {
   variants: VariantImage[]
 }
+
+export interface HistoryItem {
+  id: string
+  prompt: string
+  imageUrl: string
+  timestamp: number
+  parameters?: {
+    style?: string
+    size?: string
+    [key: string]: string | undefined
+  }
+}
