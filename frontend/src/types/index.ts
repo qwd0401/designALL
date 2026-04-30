@@ -14,6 +14,7 @@ export interface AgentState {
   imageUrl: string | null
   error: string | null
   isLoading: boolean
+  showHistory: boolean
 }
 
 export interface SessionResponse {

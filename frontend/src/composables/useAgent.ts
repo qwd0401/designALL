@@ -10,7 +10,8 @@ const initialState: AgentState = {
   previewPrompt: '',
   imageUrl: null,
   error: null,
-  isLoading: false
+  isLoading: false,
+  showHistory: false
 }
 
 const variants = ref<VariantImage[]>([])

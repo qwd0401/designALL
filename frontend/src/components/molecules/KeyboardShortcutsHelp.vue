@@ -4,9 +4,11 @@ import Card from '../atoms/Card.vue'
 import Button from '../atoms/Button.vue'
 import TransitionWrapper from '../atoms/TransitionWrapper.vue'
 
-const props = defineProps<{
+interface Props {
   modelValue: boolean
-}>()
+}
+
+const props = defineProps<Props>()
 
 const emit = defineEmits<{
   'update:modelValue': [value: boolean]
