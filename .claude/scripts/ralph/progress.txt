@@ -398,3 +398,27 @@ Started: Fri May  1 01:25:57 CST 2026
   - Strength parameter reserved for future use (currently not used in generation)
   - Combined prompt format: "参考图风格，{description}"
 ---
+
+## [2026-05-06] - US-052
+- Added referenceGenerate API method to frontend services/api.ts
+- Added reference state and functions to useAgent composable
+- Added reference button (image icon) to ImageDisplay header actions
+- Added reference panel with:
+  - Image upload area (click and drag-and-drop)
+  - Reference strength slider (0-100%)
+  - Description textarea
+  - Generate button
+- Shows result preview with used prompt
+- User can apply result or cancel
+- File input uses FileReader to convert to base64
+- Props and emits wired through ImageGeneratorView
+- Files changed:
+  - frontend/src/services/api.ts (added referenceGenerate)
+  - frontend/src/composables/useAgent.ts (reference state and functions)
+  - frontend/src/components/molecules/ImageDisplay.vue (reference button and panel)
+  - frontend/src/components/organisms/ImageGeneratorView.vue (props/emits wiring)
+- **Learnings for future iterations:**
+  - FileReader.readAsDataURL for base64 conversion
+  - Drag-and-drop uses @drop.prevent and @dragover.prevent
+  - referenceStrength slider with step 0.1 for fine control
+---

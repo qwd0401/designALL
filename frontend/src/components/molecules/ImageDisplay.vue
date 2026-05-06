@@ -24,6 +24,9 @@ const props = defineProps<{
   isUpscaling?: boolean
   showUpscalePanel?: boolean
   upscaleResult?: { url: string; originalSize: string; newSize: string } | null
+  isReferenceGenerating?: boolean
+  showReferencePanel?: boolean
+  referenceResult?: { url: string; prompt: string } | null
   unifiedHistory?: HistoryEntry[]
   isLoadingHistory?: boolean
   showHistoryPanel?: boolean
@@ -54,6 +57,10 @@ const emit = defineEmits<{
   upscale: [factor: number]
   closeUpscalePanel: []
   applyUpscaleResult: []
+  openReferencePanel: []
+  referenceGenerate: [referenceImage: string, description: string, strength: number]
+  closeReferencePanel: []
+  applyReferenceResult: []
   openHistory: []
   closeHistory: []
   restoreHistory: [historyId: string]
@@ -66,6 +73,40 @@ const isLoaded = ref(false)
 const isZoomed = ref(false)
 const showShareMenu = ref(false)
 const copied = ref(false)
+
+const fileInput = ref<HTMLInputElement | null>(null)
+const referencePreview = ref<string | null>(null)
+const referenceStrength = ref(0.5)
+const referenceDescription = ref('')
+
+function triggerFileInput() {
+  fileInput.value?.click()
+}
+
+function handleFileSelect(e: Event) {
+  const file = (e.target as HTMLInputElement).files?.[0]
+  if (file) processFile(file)
+}
+
+function handleDrop(e: DragEvent) {
+  const file = e.dataTransfer?.files?.[0]
+  if (file) processFile(file)
+}
+
+function processFile(file: File) {
+  if (!file.type.startsWith('image/')) return
+  const reader = new FileReader()
+  reader.onload = (e) => {
+    referencePreview.value = e.target?.result as string
+  }
+  reader.readAsDataURL(file)
+}
+
+function handleReferenceGenerate() {
+  if (referencePreview.value && referenceDescription.value.trim()) {
+    emit('referenceGenerate', referencePreview.value, referenceDescription.value.trim(), referenceStrength.value)
+  }
+}
 
 function onImageLoad() {
   isLoaded.value = true
@@ -229,6 +270,13 @@ async function downloadImage() {
                 <polyline points="9 21 3 21 3 15" />
                 <line x1="21" y1="3" x2="14" y2="10" />
                 <line x1="3" y1="21" x2="10" y2="14" />
+              </svg>
+            </button>
+            <button class="icon-btn" title="参考图生成" @click="emit('openReferencePanel')">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <rect x="3" y="3" width="18" height="18" rx="2" ry="2" />
+                <circle cx="8.5" cy="8.5" r="1.5" />
+                <polyline points="21 15 16 10 5 21" />
               </svg>
             </button>
             <button class="icon-btn" title="放大查看" @click="toggleZoom">
@@ -442,6 +490,64 @@ async function downloadImage() {
               </button>
             </div>
             <p v-if="isUpscaling" class="upscale-loading">处理中，请稍候...</p>
+          </div>
+        </div>
+
+        <!-- Reference Generate Panel -->
+        <div v-if="showReferencePanel" class="reference-panel">
+          <div class="reference-header">
+            <h3 class="reference-title">参考图生成</h3>
+            <button class="reference-close" @click="emit('closeReferencePanel')">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" />
+              </svg>
+            </button>
+          </div>
+
+          <div v-if="referenceResult" class="reference-result">
+            <img :src="referenceResult.url" class="reference-preview" alt="Generated" />
+            <p class="reference-prompt">{{ referenceResult.prompt }}</p>
+            <div class="reference-actions">
+              <Button variant="primary" size="sm" @click="emit('applyReferenceResult')">使用此结果</Button>
+              <Button variant="secondary" size="sm" @click="emit('closeReferencePanel')">取消</Button>
+            </div>
+          </div>
+
+          <div v-else class="reference-form">
+            <div class="reference-upload" @click="triggerFileInput" @drop.prevent="handleDrop" @dragover.prevent>
+              <input ref="fileInput" type="file" accept="image/*" hidden @change="handleFileSelect" />
+              <div v-if="referencePreview" class="reference-upload-preview">
+                <img :src="referencePreview" alt="Reference" />
+              </div>
+              <div v-else class="reference-upload-placeholder">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4" />
+                  <polyline points="17 8 12 3 7 8" />
+                  <line x1="12" y1="3" x2="12" y2="15" />
+                </svg>
+                <span>点击或拖拽上传参考图</span>
+              </div>
+            </div>
+
+            <div class="reference-strength">
+              <label class="reference-label">参考强度: {{ Math.round(referenceStrength * 100) }}%</label>
+              <input v-model.number="referenceStrength" type="range" min="0" max="1" step="0.1" class="strength-slider" />
+            </div>
+
+            <div class="reference-desc">
+              <label class="reference-label">描述</label>
+              <textarea v-model="referenceDescription" class="reference-textarea" placeholder="描述你想要的生成效果..." rows="2" />
+            </div>
+
+            <Button
+              variant="primary"
+              size="md"
+              :disabled="!referencePreview || !referenceDescription.trim() || isReferenceGenerating"
+              :loading="isReferenceGenerating"
+              @click="handleReferenceGenerate"
+            >
+              {{ isReferenceGenerating ? '生成中...' : '开始生成' }}
+            </Button>
           </div>
         </div>
 
@@ -950,6 +1056,171 @@ async function downloadImage() {
 }
 
 .upscale-actions {
+  display: flex;
+  gap: var(--spacing-2);
+  justify-content: center;
+}
+
+.reference-panel {
+  background: var(--colors-neutral-50);
+  border: 1px solid var(--colors-neutral-200);
+  border-radius: var(--borders-radius-lg);
+  padding: var(--spacing-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-4);
+}
+
+.reference-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.reference-title {
+  font-size: var(--typography-textStyles-h5-fontSize);
+  font-weight: var(--typography-textStyles-h5-fontWeight);
+  color: var(--colors-neutral-900);
+  margin: 0;
+}
+
+.reference-close {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  color: var(--colors-neutral-500);
+  border-radius: 50%;
+  transition: all var(--animation-duration-fast);
+}
+
+.reference-close:hover {
+  background: var(--colors-neutral-100);
+  color: var(--colors-neutral-700);
+}
+
+.reference-close svg {
+  width: 16px;
+  height: 16px;
+}
+
+.reference-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-3);
+}
+
+.reference-upload {
+  border: 2px dashed var(--colors-neutral-300);
+  border-radius: var(--borders-radius-md);
+  padding: var(--spacing-4);
+  cursor: pointer;
+  transition: all var(--animation-duration-fast);
+  text-align: center;
+}
+
+.reference-upload:hover {
+  border-color: oklch(0.558 0.166 277);
+  background: oklch(0.558 0.166 277 / 0.03);
+}
+
+.reference-upload-preview img {
+  max-width: 100%;
+  max-height: 150px;
+  object-fit: contain;
+  border-radius: var(--borders-radius-sm);
+}
+
+.reference-upload-placeholder {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--spacing-2);
+  color: var(--colors-neutral-500);
+  font-size: var(--typography-fontSize-sm);
+}
+
+.reference-upload-placeholder svg {
+  width: 24px;
+  height: 24px;
+}
+
+.reference-strength {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-2);
+}
+
+.reference-label {
+  font-size: var(--typography-fontSize-sm);
+  font-weight: 600;
+  color: var(--colors-neutral-700);
+}
+
+.strength-slider {
+  width: 100%;
+  accent-color: oklch(0.558 0.166 277);
+}
+
+.reference-desc {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-2);
+}
+
+.reference-textarea {
+  width: 100%;
+  padding: var(--spacing-3);
+  border: 1px solid var(--colors-neutral-200);
+  border-radius: var(--borders-radius-md);
+  background: oklch(1 0 0 / 0.6);
+  font-size: var(--typography-fontSize-sm);
+  line-height: 1.5;
+  color: var(--colors-neutral-700);
+  resize: vertical;
+  outline: none;
+  transition: all var(--animation-duration-fast);
+  font-family: var(--typography-fontFamily-sans);
+  box-sizing: border-box;
+}
+
+.reference-textarea:focus {
+  border-color: oklch(0.558 0.166 277);
+  box-shadow: 0 0 0 2px oklch(0.558 0.166 277 / 0.15);
+}
+
+.reference-textarea::placeholder {
+  color: var(--colors-neutral-400);
+}
+
+.reference-result {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-3);
+}
+
+.reference-preview {
+  width: 100%;
+  max-height: 200px;
+  object-fit: contain;
+  border-radius: var(--borders-radius-md);
+  border: 1px solid var(--colors-neutral-200);
+}
+
+.reference-prompt {
+  font-size: var(--typography-fontSize-sm);
+  color: var(--colors-neutral-600);
+  margin: 0;
+  padding: var(--spacing-2);
+  background: var(--colors-neutral-100);
+  border-radius: var(--borders-radius-sm);
+}
+
+.reference-actions {
   display: flex;
   gap: var(--spacing-2);
   justify-content: center;

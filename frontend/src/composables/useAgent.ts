@@ -41,6 +41,9 @@ const showInpaintEditor = ref(false)
 const isUpscaling = ref(false)
 const showUpscalePanel = ref(false)
 const upscaleResult = ref<{ url: string; originalSize: string; newSize: string } | null>(null)
+const isReferenceGenerating = ref(false)
+const showReferencePanel = ref(false)
+const referenceResult = ref<{ url: string; prompt: string } | null>(null)
 const unifiedHistory = ref<HistoryEntry[]>([])
 const isLoadingHistory = ref(false)
 const operationError = ref<string | null>(null)
@@ -100,6 +103,13 @@ export interface UseAgentReturn {
   openUpscalePanel: () => void
   closeUpscalePanel: () => void
   applyUpscaleResult: () => void
+  referenceGenerate: (referenceImage: string, description: string, strength?: number) => Promise<void>
+  isReferenceGenerating: Ref<boolean>
+  showReferencePanel: Ref<boolean>
+  referenceResult: Ref<{ url: string; prompt: string } | null>
+  openReferencePanel: () => void
+  closeReferencePanel: () => void
+  applyReferenceResult: () => void
   reset: () => Promise<void>
   createSession: () => Promise<void>
   selectFromHistory: (item: HistoryItem) => void
@@ -677,6 +687,63 @@ export function useAgent(): UseAgentReturn {
     }
   }
 
+  async function referenceGenerate(referenceImage: string, description: string, strength: number = 0.5) {
+    if (!state.sessionId) return
+    isReferenceGenerating.value = true
+    previousImageUrl.value = state.imageUrl
+    operationError.value = null
+    trackFeatureUse('reference-generate', true)
+
+    try {
+      const result = await api.referenceGenerate(state.sessionId, referenceImage, description, strength)
+      if (result.action === 'complete' && result.generated_image_url) {
+        referenceResult.value = {
+          url: result.generated_image_url,
+          prompt: result.used_prompt || description
+        }
+        lastFailedOperation.value = null
+        historyService.addItem({
+          prompt: `Reference: ${description}`,
+          imageUrl: result.generated_image_url,
+          parameters: { reference: 'true' }
+        })
+        loadHistory()
+      } else {
+        const errMsg = result.error || 'Reference generation failed'
+        operationError.value = `参考图生成失败：${errMsg}`
+        lastFailedOperation.value = { type: 'reference-generate', params: { referenceImage, description, strength } }
+        trackFeatureUse('reference-generate', false)
+      }
+    } catch (e) {
+      if (!handleRateLimit(e)) {
+        const errMsg = String(e)
+        operationError.value = `参考图生成出错：${errMsg}`
+        lastFailedOperation.value = { type: 'reference-generate', params: { referenceImage, description, strength } }
+        trackFeatureUse('reference-generate', false)
+      }
+    } finally {
+      isReferenceGenerating.value = false
+    }
+  }
+
+  function openReferencePanel() {
+    showReferencePanel.value = true
+    referenceResult.value = null
+  }
+
+  function closeReferencePanel() {
+    showReferencePanel.value = false
+    referenceResult.value = null
+  }
+
+  function applyReferenceResult() {
+    if (referenceResult.value) {
+      state.imageUrl = referenceResult.value.url
+      state.previewPrompt = referenceResult.value.prompt
+      closeReferencePanel()
+    }
+  }
+
   async function loadHistory() {
     if (!state.sessionId) return
     isLoadingHistory.value = true
@@ -810,6 +877,13 @@ export function useAgent(): UseAgentReturn {
     openUpscalePanel,
     closeUpscalePanel,
     applyUpscaleResult,
+    referenceGenerate,
+    isReferenceGenerating,
+    showReferencePanel,
+    referenceResult,
+    openReferencePanel,
+    closeReferencePanel,
+    applyReferenceResult,
     reset,
     createSession,
     selectFromHistory,

@@ -19,7 +19,7 @@ const ImageCompare = defineAsyncComponent(() => import('../molecules/ImageCompar
 const ImageEditor = defineAsyncComponent(() => import('../molecules/ImageEditor.vue'))
 import type { HistoryItem } from '../../types'
 
-const { state, variants, showVariants, isGeneratingVariants, batchImageUrls, isBatchGenerating, previousImageUrl, remixOptions, showRemix, styleOptions, showStyleTransfer, refinementMessages, isRefining, analysisSuggestions, isAnalyzing, showAnalysis, isInpainting, showInpaintEditor, isUpscaling, showUpscalePanel, upscaleResult, unifiedHistory, isLoadingHistory, operationError, lastFailedOperation, submitInput, submitClarification, generateVariants, selectVariant, closeVariants, generateBatch, selectBatchImage, closeBatchView, generateRemix, selectRemixOption, closeRemix, openStyleTransfer, applyStyleTransfer, closeStyleTransfer, refine, analyzeImage, applyAnalysisSuggestion, closeAnalysis, inpaint, openInpaintEditor, closeInpaintEditor, upscale, openUpscalePanel, closeUpscalePanel, applyUpscaleResult, reset, selectFromHistory, loadHistory, restoreFromHistory, retryLastOperation, resetToStable, clearOperationError } = useAgent()
+const { state, variants, showVariants, isGeneratingVariants, batchImageUrls, isBatchGenerating, previousImageUrl, remixOptions, showRemix, styleOptions, showStyleTransfer, refinementMessages, isRefining, analysisSuggestions, isAnalyzing, showAnalysis, isInpainting, showInpaintEditor, isUpscaling, showUpscalePanel, upscaleResult, isReferenceGenerating, showReferencePanel, referenceResult, unifiedHistory, isLoadingHistory, operationError, lastFailedOperation, submitInput, submitClarification, generateVariants, selectVariant, closeVariants, generateBatch, selectBatchImage, closeBatchView, generateRemix, selectRemixOption, closeRemix, openStyleTransfer, applyStyleTransfer, closeStyleTransfer, refine, analyzeImage, applyAnalysisSuggestion, closeAnalysis, inpaint, openInpaintEditor, closeInpaintEditor, upscale, openUpscalePanel, closeUpscalePanel, applyUpscaleResult, referenceGenerate, openReferencePanel, closeReferencePanel, applyReferenceResult, reset, selectFromHistory, loadHistory, restoreFromHistory, retryLastOperation, resetToStable, clearOperationError } = useAgent()
 const { isRateLimited, retryAfter } = useRateLimit()
 const { isImageGenerationAvailable, isImageEditingAvailable, isImageAnalysisAvailable, loadCapabilities } = useCapabilities()
 
@@ -208,6 +208,9 @@ const stepIcons: Record<string, string> = {
             :is-upscaling="isUpscaling"
             :show-upscale-panel="showUpscalePanel"
             :upscale-result="upscaleResult"
+            :is-reference-generating="isReferenceGenerating"
+            :show-reference-panel="showReferencePanel"
+            :reference-result="referenceResult"
             :unified-history="unifiedHistory"
             :is-loading-history="isLoadingHistory"
             :show-history-panel="showUnifiedHistory"
@@ -238,6 +241,10 @@ const stepIcons: Record<string, string> = {
             @upscale="upscale"
             @close-upscale-panel="closeUpscalePanel"
             @apply-upscale-result="applyUpscaleResult"
+            @open-reference-panel="openReferencePanel"
+            @reference-generate="referenceGenerate"
+            @close-reference-panel="closeReferencePanel"
+            @apply-reference-result="applyReferenceResult"
             @open-history="showUnifiedHistory = true; loadHistory()"
             @close-history="showUnifiedHistory = false"
             @restore-history="restoreFromHistory"
