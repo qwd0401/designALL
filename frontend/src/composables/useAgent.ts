@@ -6,7 +6,7 @@ import { useSettings } from '../services/settings'
 import { useAnalytics } from '../services/analytics'
 import { useSessionPersistence } from './useSessionPersistence'
 import { useRateLimit } from './useRateLimit'
-import type { AgentState, VariantImage, HistoryItem, RemixStyleOption, StyleOption } from '../types'
+import type { AgentState, VariantImage, HistoryItem, RemixStyleOption, StyleOption, RefinementMessage, AnalysisSuggestion, HistoryEntry } from '../types'
 
 const initialState: AgentState = {
   sessionId: null,
@@ -31,6 +31,20 @@ const showRemix = ref(false)
 const styleOptions = ref<StyleOption[]>([])
 const showStyleTransfer = ref(false)
 const isStyleTransferring = ref(false)
+const refinementMessages = ref<RefinementMessage[]>([])
+const isRefining = ref(false)
+const analysisSuggestions = ref<AnalysisSuggestion[]>([])
+const isAnalyzing = ref(false)
+const showAnalysis = ref(false)
+const isInpainting = ref(false)
+const showInpaintEditor = ref(false)
+const isUpscaling = ref(false)
+const showUpscalePanel = ref(false)
+const upscaleResult = ref<{ url: string; originalSize: string; newSize: string } | null>(null)
+const unifiedHistory = ref<HistoryEntry[]>([])
+const isLoadingHistory = ref(false)
+const operationError = ref<string | null>(null)
+const lastFailedOperation = ref<{ type: string; params: any } | null>(null)
 
 export interface UseAgentReturn {
   state: AgentState
@@ -46,6 +60,17 @@ export interface UseAgentReturn {
   styleOptions: Ref<StyleOption[]>
   showStyleTransfer: Ref<boolean>
   isStyleTransferring: Ref<boolean>
+  refinementMessages: Ref<RefinementMessage[]>
+  isRefining: Ref<boolean>
+  analysisSuggestions: Ref<AnalysisSuggestion[]>
+  isAnalyzing: Ref<boolean>
+  showAnalysis: Ref<boolean>
+  isInpainting: Ref<boolean>
+  showInpaintEditor: Ref<boolean>
+  unifiedHistory: Ref<HistoryEntry[]>
+  isLoadingHistory: Ref<boolean>
+  operationError: Ref<string | null>
+  lastFailedOperation: Ref<{ type: string; params: any } | null>
   submitInput: (text: string, negativePrompt?: string) => Promise<void>
   submitClarification: (answers: Record<string, string>) => Promise<void>
   generateVariants: () => Promise<void>
@@ -60,9 +85,29 @@ export interface UseAgentReturn {
   openStyleTransfer: () => Promise<void>
   applyStyleTransfer: (style: StyleOption) => Promise<void>
   closeStyleTransfer: () => void
+  refine: (feedback: string) => Promise<void>
+  clearRefinementHistory: () => void
+  analyzeImage: () => Promise<void>
+  applyAnalysisSuggestion: (suggestion: AnalysisSuggestion) => Promise<void>
+  closeAnalysis: () => void
+  inpaint: (maskData: string, editPrompt: string) => Promise<void>
+  openInpaintEditor: () => void
+  closeInpaintEditor: () => void
+  upscale: (factor?: number) => Promise<void>
+  isUpscaling: Ref<boolean>
+  showUpscalePanel: Ref<boolean>
+  upscaleResult: Ref<{ url: string; originalSize: string; newSize: string } | null>
+  openUpscalePanel: () => void
+  closeUpscalePanel: () => void
+  applyUpscaleResult: () => void
   reset: () => Promise<void>
   createSession: () => Promise<void>
   selectFromHistory: (item: HistoryItem) => void
+  loadHistory: () => Promise<void>
+  restoreFromHistory: (historyId: string) => Promise<void>
+  retryLastOperation: () => Promise<void>
+  resetToStable: () => Promise<void>
+  clearOperationError: () => void
 }
 
 export function useAgent(): UseAgentReturn {
@@ -178,6 +223,7 @@ export function useAgent(): UseAgentReturn {
           imageUrl: genResult.image_url,
           parameters: {}
         })
+        loadHistory()
       } else {
         state.error = genResult.error || 'Generation failed'
         state.flowState = 'ERROR'
@@ -397,6 +443,323 @@ export function useAgent(): UseAgentReturn {
     showStyleTransfer.value = false
   }
 
+  async function refine(feedback: string) {
+    if (!state.sessionId) return
+    isRefining.value = true
+    operationError.value = null
+
+    // Add user message
+    refinementMessages.value.push({
+      role: 'user',
+      content: feedback,
+      timestamp: Date.now()
+    })
+
+    try {
+      const result = await api.refine(state.sessionId, feedback)
+      if (result.action === 'complete' && result.image_url) {
+        previousImageUrl.value = state.imageUrl
+        state.imageUrl = result.image_url
+        if (result.refined_prompt) {
+          state.previewPrompt = result.refined_prompt
+        }
+        lastFailedOperation.value = null
+        // Add assistant message
+        refinementMessages.value.push({
+          role: 'assistant',
+          content: `已根据您的反馈优化图片：「${feedback}」`,
+          timestamp: Date.now(),
+          imageUrl: result.image_url
+        })
+        historyService.addItem({
+          prompt: result.refined_prompt || feedback,
+          imageUrl: result.image_url,
+          parameters: { refinement: 'true' }
+        })
+        loadHistory()
+      } else {
+        const errMsg = result.error || '未知错误'
+        operationError.value = `优化失败：${errMsg}`
+        lastFailedOperation.value = { type: 'refine', params: { feedback } }
+        refinementMessages.value.push({
+          role: 'assistant',
+          content: `优化失败：${errMsg}`,
+          timestamp: Date.now()
+        })
+      }
+    } catch (e) {
+      if (!handleRateLimit(e)) {
+        const errMsg = String(e)
+        operationError.value = `优化出错：${errMsg}`
+        lastFailedOperation.value = { type: 'refine', params: { feedback } }
+        refinementMessages.value.push({
+          role: 'assistant',
+          content: `优化出错：${errMsg}`,
+          timestamp: Date.now()
+        })
+      }
+    } finally {
+      isRefining.value = false
+    }
+  }
+
+  function clearRefinementHistory() {
+    refinementMessages.value = []
+  }
+
+  async function analyzeImage() {
+    if (!state.sessionId) return
+    isAnalyzing.value = true
+    analysisSuggestions.value = []
+    operationError.value = null
+    trackFeatureUse('analyze', true)
+
+    try {
+      const result = await api.analyze(state.sessionId)
+      if (result.action === 'complete') {
+        analysisSuggestions.value = result.suggestions
+        showAnalysis.value = true
+        lastFailedOperation.value = null
+      } else {
+        const errMsg = result.error || 'Analysis failed'
+        operationError.value = `分析失败：${errMsg}`
+        lastFailedOperation.value = { type: 'analyze', params: {} }
+        trackFeatureUse('analyze', false)
+      }
+    } catch (e) {
+      if (!handleRateLimit(e)) {
+        const errMsg = String(e)
+        operationError.value = `分析出错：${errMsg}`
+        lastFailedOperation.value = { type: 'analyze', params: {} }
+        trackFeatureUse('analyze', false)
+      }
+    } finally {
+      isAnalyzing.value = false
+    }
+  }
+
+  async function applyAnalysisSuggestion(suggestion: AnalysisSuggestion) {
+    showAnalysis.value = false
+    previousImageUrl.value = state.imageUrl
+    state.flowState = 'GENERATING'
+    trackFeatureUse('applySuggestion', true)
+
+    try {
+      await createSession()
+      const result = await api.processInput(state.sessionId!, suggestion.suggested_prompt)
+      if (result.questions?.length) {
+        state.flowState = 'CLARIFYING'
+        state.questions = result.questions
+      } else {
+        const genResult = await api.generate(state.sessionId!)
+        if (genResult.image_url) {
+          state.flowState = 'DONE'
+          state.imageUrl = genResult.image_url
+          historyService.addItem({
+            prompt: suggestion.suggested_prompt,
+            imageUrl: genResult.image_url,
+            parameters: { analysis: suggestion.dimension }
+          })
+        } else {
+          state.error = genResult.error || 'Generation failed'
+          state.flowState = 'ERROR'
+        }
+      }
+    } catch (e) {
+      state.error = String(e)
+      state.flowState = 'ERROR'
+    }
+  }
+
+  function closeAnalysis() {
+    showAnalysis.value = false
+  }
+
+  async function inpaint(maskData: string, editPrompt: string) {
+    if (!state.sessionId) return
+    isInpainting.value = true
+    previousImageUrl.value = state.imageUrl
+    operationError.value = null
+    trackFeatureUse('inpaint', true)
+
+    try {
+      const result = await api.inpaint(state.sessionId, maskData, editPrompt, state.imageUrl || undefined)
+      if (result.action === 'complete' && result.edited_image_url) {
+        state.imageUrl = result.edited_image_url
+        showInpaintEditor.value = false
+        lastFailedOperation.value = null
+        historyService.addItem({
+          prompt: `Inpaint: ${editPrompt}`,
+          imageUrl: result.edited_image_url,
+          parameters: { inpaint: 'true' }
+        })
+        loadHistory()
+      } else {
+        const errMsg = result.error || 'Inpainting failed'
+        operationError.value = `局部重绘失败：${errMsg}`
+        lastFailedOperation.value = { type: 'inpaint', params: { maskData, editPrompt } }
+        trackFeatureUse('inpaint', false)
+      }
+    } catch (e) {
+      if (!handleRateLimit(e)) {
+        const errMsg = String(e)
+        operationError.value = `局部重绘出错：${errMsg}`
+        lastFailedOperation.value = { type: 'inpaint', params: { maskData, editPrompt } }
+        trackFeatureUse('inpaint', false)
+      }
+    } finally {
+      isInpainting.value = false
+    }
+  }
+
+  function openInpaintEditor() {
+    showInpaintEditor.value = true
+  }
+
+  function closeInpaintEditor() {
+    showInpaintEditor.value = false
+  }
+
+  async function upscale(factor: number = 2) {
+    if (!state.sessionId) return
+    isUpscaling.value = true
+    previousImageUrl.value = state.imageUrl
+    operationError.value = null
+    trackFeatureUse('upscale', true)
+
+    try {
+      const result = await api.upscale(state.sessionId, factor)
+      if (result.action === 'complete' && result.upscaled_image_url) {
+        upscaleResult.value = {
+          url: result.upscaled_image_url,
+          originalSize: result.original_size || '1024x1024',
+          newSize: result.new_size || `${1024 * factor}x${1024 * factor}`
+        }
+        lastFailedOperation.value = null
+        historyService.addItem({
+          prompt: `Upscale ${factor}x`,
+          imageUrl: result.upscaled_image_url,
+          parameters: { upscale: String(factor) }
+        })
+        loadHistory()
+      } else {
+        const errMsg = result.error || 'Upscale failed'
+        operationError.value = `超分辨率失败：${errMsg}`
+        lastFailedOperation.value = { type: 'upscale', params: { factor } }
+        trackFeatureUse('upscale', false)
+      }
+    } catch (e) {
+      if (!handleRateLimit(e)) {
+        const errMsg = String(e)
+        operationError.value = `超分辨率出错：${errMsg}`
+        lastFailedOperation.value = { type: 'upscale', params: { factor } }
+        trackFeatureUse('upscale', false)
+      }
+    } finally {
+      isUpscaling.value = false
+    }
+  }
+
+  function openUpscalePanel() {
+    showUpscalePanel.value = true
+    upscaleResult.value = null
+  }
+
+  function closeUpscalePanel() {
+    showUpscalePanel.value = false
+    upscaleResult.value = null
+  }
+
+  function applyUpscaleResult() {
+    if (upscaleResult.value) {
+      state.imageUrl = upscaleResult.value.url
+      closeUpscalePanel()
+    }
+  }
+
+  async function loadHistory() {
+    if (!state.sessionId) return
+    isLoadingHistory.value = true
+    try {
+      const result = await api.getHistory(state.sessionId)
+      unifiedHistory.value = result.history
+    } catch {
+      // silently fail - history is non-critical
+    } finally {
+      isLoadingHistory.value = false
+    }
+  }
+
+  async function restoreFromHistory(historyId: string) {
+    if (!state.sessionId) return
+    state.isLoading = true
+    try {
+      const result = await api.restoreHistory(state.sessionId, historyId)
+      if (result.action === 'complete' && result.image_url) {
+        previousImageUrl.value = state.imageUrl
+        state.imageUrl = result.image_url
+        if (result.prompt) {
+          state.previewPrompt = result.prompt
+        }
+        state.flowState = 'DONE'
+        operationError.value = null
+        lastFailedOperation.value = null
+        // Refresh history to update current markers
+        await loadHistory()
+      } else {
+        state.error = result.error || 'Restore failed'
+      }
+    } catch (e) {
+      state.error = String(e)
+    } finally {
+      state.isLoading = false
+    }
+  }
+
+  async function retryLastOperation() {
+    const op = lastFailedOperation.value
+    if (!op) return
+    operationError.value = null
+    lastFailedOperation.value = null
+    switch (op.type) {
+      case 'refine':
+        await refine(op.params.feedback)
+        break
+      case 'analyze':
+        await analyzeImage()
+        break
+      case 'inpaint':
+        await inpaint(op.params.maskData, op.params.editPrompt)
+        break
+    }
+  }
+
+  async function resetToStable() {
+    if (!state.sessionId) return
+    state.isLoading = true
+    try {
+      const result = await api.resetToStable(state.sessionId)
+      if (result.action === 'complete' && result.image_url) {
+        state.imageUrl = result.image_url
+        if (result.prompt) {
+          state.previewPrompt = result.prompt
+        }
+        operationError.value = null
+        lastFailedOperation.value = null
+        state.flowState = 'DONE'
+      }
+    } catch {
+      // silent
+    } finally {
+      state.isLoading = false
+    }
+  }
+
+  function clearOperationError() {
+    operationError.value = null
+    lastFailedOperation.value = null
+  }
+
   return {
     state,
     variants,
@@ -411,6 +774,13 @@ export function useAgent(): UseAgentReturn {
     styleOptions,
     showStyleTransfer,
     isStyleTransferring,
+    refinementMessages,
+    isRefining,
+    analysisSuggestions,
+    isAnalyzing,
+    showAnalysis,
+    isInpainting,
+    showInpaintEditor,
     submitInput,
     submitClarification,
     generateVariants,
@@ -425,8 +795,32 @@ export function useAgent(): UseAgentReturn {
     openStyleTransfer,
     applyStyleTransfer,
     closeStyleTransfer,
+    refine,
+    clearRefinementHistory,
+    analyzeImage,
+    applyAnalysisSuggestion,
+    closeAnalysis,
+    inpaint,
+    openInpaintEditor,
+    closeInpaintEditor,
+    upscale,
+    isUpscaling,
+    showUpscalePanel,
+    upscaleResult,
+    openUpscalePanel,
+    closeUpscalePanel,
+    applyUpscaleResult,
     reset,
     createSession,
-    selectFromHistory
+    selectFromHistory,
+    unifiedHistory,
+    isLoadingHistory,
+    operationError,
+    lastFailedOperation,
+    loadHistory,
+    restoreFromHistory,
+    retryLastOperation,
+    resetToStable,
+    clearOperationError
   }
 }

@@ -128,6 +128,15 @@ export const api = {
     return res.json()
   },
 
+  async upscale(sessionId: string, factor: number = 2): Promise<{ action: string; upscaled_image_url?: string; original_size?: string; new_size?: string; error?: string }> {
+    const res = await fetchWithRetry(`${API_BASE}/api/sessions/${sessionId}/upscale`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ upscale_factor: factor })
+    })
+    return res.json()
+  },
+
   async getTemplates(): Promise<TemplatesResponse> {
     const res = await fetch(`${API_BASE}/api/templates`)
     return res.json()

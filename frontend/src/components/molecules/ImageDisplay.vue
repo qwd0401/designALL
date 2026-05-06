@@ -1,14 +1,37 @@
 <script setup lang="ts">
 import { ref } from 'vue'
+import type { RefinementMessage, AnalysisSuggestion, HistoryEntry } from '../../types'
 import Button from '../atoms/Button.vue'
 import Card from '../atoms/Card.vue'
 import Badge from '../atoms/Badge.vue'
 import TransitionWrapper from '../atoms/TransitionWrapper.vue'
+import RefinementChat from './RefinementChat.vue'
+import ImageAnalysis from './ImageAnalysis.vue'
+import InpaintEditor from './InpaintEditor.vue'
+import HistoryPanel from './HistoryPanel.vue'
 
 const props = defineProps<{
   imageUrl: string
   prompt?: string
   hasPreviousImage?: boolean
+  refinementMessages?: RefinementMessage[]
+  isRefining?: boolean
+  analysisSuggestions?: AnalysisSuggestion[]
+  isAnalyzing?: boolean
+  showAnalysis?: boolean
+  isInpainting?: boolean
+  showInpaintEditor?: boolean
+  isUpscaling?: boolean
+  showUpscalePanel?: boolean
+  upscaleResult?: { url: string; originalSize: string; newSize: string } | null
+  unifiedHistory?: HistoryEntry[]
+  isLoadingHistory?: boolean
+  showHistoryPanel?: boolean
+  editingAvailable?: boolean
+  analysisAvailable?: boolean
+  generationAvailable?: boolean
+  operationError?: string | null
+  hasFailedOperation?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -20,6 +43,23 @@ const emit = defineEmits<{
   editImage: []
   remixPrompt: []
   styleTransfer: []
+  refine: [feedback: string]
+  analyze: []
+  applySuggestion: [suggestion: AnalysisSuggestion]
+  closeAnalysis: []
+  openInpaintEditor: []
+  inpaint: [maskData: string, editPrompt: string]
+  closeInpaintEditor: []
+  openUpscalePanel: []
+  upscale: [factor: number]
+  closeUpscalePanel: []
+  applyUpscaleResult: []
+  openHistory: []
+  closeHistory: []
+  restoreHistory: [historyId: string]
+  retryOperation: []
+  resetToStable: []
+  clearError: []
 }>()
 
 const isLoaded = ref(false)
@@ -169,12 +209,65 @@ async function downloadImage() {
                 <path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z" />
               </svg>
             </button>
+            <button class="icon-btn" title="历史版本" @click="emit('openHistory')">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <circle cx="12" cy="12" r="10" />
+                <polyline points="12 6 12 12 16 14" />
+              </svg>
+            </button>
+            <button class="icon-btn" :class="{ disabled: editingAvailable === false }" :title="editingAvailable === false ? '图片编辑服务不可用' : '局部重绘'" :disabled="editingAvailable === false" @click="emit('openInpaintEditor')">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M12 19l7-7 3 3-7 7-3-3z" />
+                <path d="M18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5z" />
+                <path d="M2 2l7.586 7.586" />
+                <circle cx="11" cy="11" r="2" />
+              </svg>
+            </button>
+            <button class="icon-btn" title="超分辨率" @click="emit('openUpscalePanel')">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <polyline points="15 3 21 3 21 9" />
+                <polyline points="9 21 3 21 3 15" />
+                <line x1="21" y1="3" x2="14" y2="10" />
+                <line x1="3" y1="21" x2="10" y2="14" />
+              </svg>
+            </button>
             <button class="icon-btn" title="放大查看" @click="toggleZoom">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                 <circle cx="11" cy="11" r="8" />
                 <line x1="21" y1="21" x2="16.65" y2="16.65" />
                 <line x1="11" y1="8" x2="11" y2="14" />
                 <line x1="8" y1="11" x2="14" y2="11" />
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        <div v-if="operationError" class="error-banner">
+          <svg class="error-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="12" cy="12" r="10" />
+            <line x1="12" y1="8" x2="12" y2="12" />
+            <line x1="12" y1="16" x2="12.01" y2="16" />
+          </svg>
+          <span class="error-text">{{ operationError }}</span>
+          <div class="error-actions">
+            <button v-if="hasFailedOperation" class="error-btn retry" @click="emit('retryOperation')">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <polyline points="23 4 23 10 17 10" />
+                <path d="M20.49 15a9 9 0 11-2.12-9.36L23 10" />
+              </svg>
+              重试
+            </button>
+            <button class="error-btn stable" @click="emit('resetToStable')">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <polyline points="1 4 1 10 7 10" />
+                <path d="M3.51 15a9 9 0 102.13-9.36L1 10" />
+              </svg>
+              返回稳定版本
+            </button>
+            <button class="error-btn close" @click="emit('clearError')">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <line x1="18" y1="6" x2="6" y2="18" />
+                <line x1="6" y1="6" x2="18" y2="18" />
               </svg>
             </button>
           </div>
@@ -264,6 +357,19 @@ async function downloadImage() {
               </span>
             </template>
           </Button>
+          <Button variant="secondary" size="md" :disabled="isAnalyzing || analysisAvailable === false" :title="analysisAvailable === false ? '图片分析服务不可用' : undefined" @click="emit('analyze')">
+            <template #default>
+              <span class="btn-content">
+                <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <circle cx="11" cy="11" r="8" />
+                  <line x1="21" y1="21" x2="16.65" y2="16.65" />
+                  <line x1="11" y1="8" x2="11" y2="14" />
+                  <line x1="8" y1="11" x2="14" y2="11" />
+                </svg>
+                {{ isAnalyzing ? '分析中...' : 'AI 分析' }}
+              </span>
+            </template>
+          </Button>
           <Button variant="secondary" size="md" @click="emit('newImage')">
             <template #default>
               <span class="btn-content">
@@ -275,6 +381,84 @@ async function downloadImage() {
             </template>
           </Button>
         </div>
+
+        <ImageAnalysis
+          v-if="showAnalysis && analysisSuggestions?.length"
+          :suggestions="analysisSuggestions"
+          @apply="(s) => emit('applySuggestion', s)"
+          @close="emit('closeAnalysis')"
+        />
+
+        <InpaintEditor
+          v-if="showInpaintEditor"
+          :image-url="imageUrl"
+          :is-loading="isInpainting || false"
+          @submit="(mask, prompt) => emit('inpaint', mask, prompt)"
+          @close="emit('closeInpaintEditor')"
+        />
+
+        <!-- Upscale Panel -->
+        <div v-if="showUpscalePanel" class="upscale-panel">
+          <div class="upscale-header">
+            <h3 class="upscale-title">超分辨率</h3>
+            <button class="upscale-close" @click="emit('closeUpscalePanel')">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" />
+              </svg>
+            </button>
+          </div>
+
+          <div v-if="upscaleResult" class="upscale-result">
+            <img :src="upscaleResult.url" class="upscale-preview" alt="Upscaled" />
+            <div class="upscale-info">
+              <span class="upscale-size">原尺寸: {{ upscaleResult.originalSize }}</span>
+              <span class="upscale-arrow">→</span>
+              <span class="upscale-size new">新尺寸: {{ upscaleResult.newSize }}</span>
+            </div>
+            <div class="upscale-actions">
+              <Button variant="primary" size="sm" @click="emit('applyUpscaleResult')">使用此结果</Button>
+              <Button variant="secondary" size="sm" @click="emit('closeUpscalePanel')">取消</Button>
+            </div>
+          </div>
+
+          <div v-else class="upscale-options">
+            <p class="upscale-desc">选择放大倍率：</p>
+            <div class="upscale-factors">
+              <button
+                class="factor-btn"
+                :disabled="isUpscaling"
+                @click="emit('upscale', 2)"
+              >
+                <span class="factor-value">2x</span>
+                <span class="factor-label">2048x2048</span>
+              </button>
+              <button
+                class="factor-btn"
+                :disabled="isUpscaling"
+                @click="emit('upscale', 4)"
+              >
+                <span class="factor-value">4x</span>
+                <span class="factor-label">4096x4096</span>
+              </button>
+            </div>
+            <p v-if="isUpscaling" class="upscale-loading">处理中，请稍候...</p>
+          </div>
+        </div>
+
+        <HistoryPanel
+          v-if="showHistoryPanel"
+          :history="unifiedHistory || []"
+          :is-loading="isLoadingHistory || false"
+          @restore="(id) => emit('restoreHistory', id)"
+          @close="emit('closeHistory')"
+        />
+
+        <RefinementChat
+          :messages="refinementMessages || []"
+          :is-loading="isRefining || false"
+          :disabled="generationAvailable === false"
+          @submit="(feedback) => emit('refine', feedback)"
+        />
       </div>
 
       <Teleport to="body">
@@ -403,6 +587,81 @@ async function downloadImage() {
   background: oklch(0.558 0.166 277 / 0.06);
   transform: translateY(-2px);
   box-shadow: 0 4px 12px oklch(0.558 0.166 277 / 0.15);
+}
+
+.icon-btn.disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+  pointer-events: none;
+}
+
+.error-banner {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-3);
+  padding: var(--spacing-3) var(--spacing-4);
+  background: oklch(0.637 0.237 25.33 / 0.08);
+  border: 1px solid oklch(0.637 0.237 25.33 / 0.2);
+  border-radius: var(--borders-radius-md);
+  animation: slideIn 0.3s ease;
+}
+
+.error-icon {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  color: oklch(0.637 0.237 25.33);
+}
+
+.error-text {
+  flex: 1;
+  font-size: var(--typography-fontSize-sm);
+  color: oklch(0.637 0.237 25.33);
+}
+
+.error-actions {
+  display: flex;
+  gap: var(--spacing-2);
+  flex-shrink: 0;
+}
+
+.error-btn {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-1);
+  padding: var(--spacing-1) var(--spacing-3);
+  border: 1px solid var(--colors-neutral-200);
+  border-radius: var(--borders-radius-md);
+  background: oklch(1 0 0 / 0.8);
+  cursor: pointer;
+  font-size: var(--typography-fontSize-xs);
+  color: var(--colors-neutral-600);
+  transition: all var(--animation-duration-fast);
+}
+
+.error-btn svg {
+  width: 14px;
+  height: 14px;
+}
+
+.error-btn.retry:hover {
+  border-color: oklch(0.558 0.166 277);
+  color: oklch(0.558 0.166 277);
+}
+
+.error-btn.stable:hover {
+  border-color: var(--colors-semantic-success-base);
+  color: var(--colors-semantic-success-base);
+}
+
+.error-btn.close {
+  padding: var(--spacing-1);
+  border: none;
+  background: transparent;
+}
+
+.error-btn.close:hover {
+  color: oklch(0.637 0.237 25.33);
 }
 
 .icon-btn svg {
@@ -546,6 +805,154 @@ async function downloadImage() {
 .fade-enter-from,
 .fade-leave-to {
   opacity: 0;
+}
+
+.upscale-panel {
+  background: var(--colors-neutral-50);
+  border: 1px solid var(--colors-neutral-200);
+  border-radius: var(--borders-radius-lg);
+  padding: var(--spacing-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-4);
+}
+
+.upscale-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.upscale-title {
+  font-size: var(--typography-textStyles-h5-fontSize);
+  font-weight: var(--typography-textStyles-h5-fontWeight);
+  color: var(--colors-neutral-900);
+  margin: 0;
+}
+
+.upscale-close {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  color: var(--colors-neutral-500);
+  border-radius: 50%;
+  transition: all var(--animation-duration-fast);
+}
+
+.upscale-close:hover {
+  background: var(--colors-neutral-100);
+  color: var(--colors-neutral-700);
+}
+
+.upscale-close svg {
+  width: 16px;
+  height: 16px;
+}
+
+.upscale-options {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-3);
+}
+
+.upscale-desc {
+  font-size: var(--typography-fontSize-sm);
+  color: var(--colors-neutral-600);
+  margin: 0;
+}
+
+.upscale-factors {
+  display: flex;
+  gap: var(--spacing-3);
+}
+
+.factor-btn {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--spacing-1);
+  padding: var(--spacing-3);
+  border: 2px solid var(--colors-neutral-200);
+  border-radius: var(--borders-radius-md);
+  background: oklch(1 0 0);
+  cursor: pointer;
+  transition: all var(--animation-duration-fast);
+  font-family: var(--typography-fontFamily-sans);
+}
+
+.factor-btn:hover:not(:disabled) {
+  border-color: oklch(0.558 0.166 277);
+  background: oklch(0.558 0.166 277 / 0.05);
+}
+
+.factor-btn:disabled {
+  opacity: 0.5;
+  cursor: wait;
+}
+
+.factor-value {
+  font-size: var(--typography-textStyles-h4-fontSize);
+  font-weight: var(--typography-textStyles-h4-fontWeight);
+  color: oklch(0.558 0.166 277);
+}
+
+.factor-label {
+  font-size: var(--typography-fontSize-xs);
+  color: var(--colors-neutral-500);
+}
+
+.upscale-loading {
+  font-size: var(--typography-fontSize-sm);
+  color: oklch(0.558 0.166 277);
+  text-align: center;
+  margin: 0;
+}
+
+.upscale-result {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-3);
+}
+
+.upscale-preview {
+  width: 100%;
+  max-height: 200px;
+  object-fit: contain;
+  border-radius: var(--borders-radius-md);
+  border: 1px solid var(--colors-neutral-200);
+}
+
+.upscale-info {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--spacing-2);
+  font-size: var(--typography-fontSize-sm);
+}
+
+.upscale-size {
+  color: var(--colors-neutral-600);
+}
+
+.upscale-size.new {
+  color: oklch(0.558 0.166 277);
+  font-weight: 600;
+}
+
+.upscale-arrow {
+  color: var(--colors-neutral-400);
+}
+
+.upscale-actions {
+  display: flex;
+  gap: var(--spacing-2);
+  justify-content: center;
 }
 
 @media (max-width: 640px) {

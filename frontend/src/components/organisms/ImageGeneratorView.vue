@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { ref, defineAsyncComponent } from 'vue'
+import { ref, defineAsyncComponent, onMounted } from 'vue'
 import { useAgent } from '../../composables/useAgent'
 import { useRateLimit } from '../../composables/useRateLimit'
 import { useKeyboardShortcuts } from '../../composables/useKeyboardShortcuts'
+import { useCapabilities } from '../../composables/useCapabilities'
 import TextInputForm from '../molecules/TextInputForm.vue'
 import ClarificationForm from '../molecules/ClarificationForm.vue'
 import GeneratingView from '../molecules/GeneratingView.vue'
@@ -18,10 +19,16 @@ const ImageCompare = defineAsyncComponent(() => import('../molecules/ImageCompar
 const ImageEditor = defineAsyncComponent(() => import('../molecules/ImageEditor.vue'))
 import type { HistoryItem } from '../../types'
 
-const { state, variants, showVariants, isGeneratingVariants, batchImageUrls, isBatchGenerating, previousImageUrl, remixOptions, showRemix, styleOptions, showStyleTransfer, submitInput, submitClarification, generateVariants, selectVariant, closeVariants, generateBatch, selectBatchImage, closeBatchView, generateRemix, selectRemixOption, closeRemix, openStyleTransfer, applyStyleTransfer, closeStyleTransfer, reset, selectFromHistory } = useAgent()
+const { state, variants, showVariants, isGeneratingVariants, batchImageUrls, isBatchGenerating, previousImageUrl, remixOptions, showRemix, styleOptions, showStyleTransfer, refinementMessages, isRefining, analysisSuggestions, isAnalyzing, showAnalysis, isInpainting, showInpaintEditor, isUpscaling, showUpscalePanel, upscaleResult, unifiedHistory, isLoadingHistory, operationError, lastFailedOperation, submitInput, submitClarification, generateVariants, selectVariant, closeVariants, generateBatch, selectBatchImage, closeBatchView, generateRemix, selectRemixOption, closeRemix, openStyleTransfer, applyStyleTransfer, closeStyleTransfer, refine, analyzeImage, applyAnalysisSuggestion, closeAnalysis, inpaint, openInpaintEditor, closeInpaintEditor, upscale, openUpscalePanel, closeUpscalePanel, applyUpscaleResult, reset, selectFromHistory, loadHistory, restoreFromHistory, retryLastOperation, resetToStable, clearOperationError } = useAgent()
 const { isRateLimited, retryAfter } = useRateLimit()
+const { isImageGenerationAvailable, isImageEditingAvailable, isImageAnalysisAvailable, loadCapabilities } = useCapabilities()
+
+onMounted(() => {
+  loadCapabilities()
+})
 
 const showHistory = ref(false)
+const showUnifiedHistory = ref(false)
 const showShortcutsHelp = ref(false)
 const showCompare = ref(false)
 const showEditor = ref(false)
@@ -191,6 +198,27 @@ const stepIcons: Record<string, string> = {
             :image-url="state.imageUrl!"
             :prompt="state.previewPrompt || undefined"
             :has-previous-image="!!previousImageUrl"
+            :refinement-messages="refinementMessages"
+            :is-refining="isRefining"
+            :analysis-suggestions="analysisSuggestions"
+            :is-analyzing="isAnalyzing"
+            :show-analysis="showAnalysis"
+            :is-inpainting="isInpainting"
+            :show-inpaint-editor="showInpaintEditor"
+            :is-upscaling="isUpscaling"
+            :show-upscale-panel="showUpscalePanel"
+            :upscale-result="upscaleResult"
+            :unified-history="unifiedHistory"
+            :is-loading-history="isLoadingHistory"
+            :show-history-panel="showUnifiedHistory"
+            :editing-available="isImageEditingAvailable"
+            :analysis-available="isImageAnalysisAvailable"
+            :generation-available="isImageGenerationAvailable"
+            :operation-error="operationError"
+            :has-failed-operation="!!lastFailedOperation"
+            @retry-operation="retryLastOperation"
+            @reset-to-stable="resetToStable"
+            @clear-error="clearOperationError"
             @regenerate="reset"
             @new-image="reset"
             @generate-variants="generateVariants"
@@ -199,6 +227,20 @@ const stepIcons: Record<string, string> = {
             @edit-image="showEditor = true"
             @remix-prompt="generateRemix"
             @style-transfer="openStyleTransfer"
+            @refine="refine"
+            @analyze="analyzeImage"
+            @apply-suggestion="applyAnalysisSuggestion"
+            @close-analysis="closeAnalysis"
+            @open-inpaint-editor="openInpaintEditor"
+            @inpaint="inpaint"
+            @close-inpaint-editor="closeInpaintEditor"
+            @open-upscale-panel="openUpscalePanel"
+            @upscale="upscale"
+            @close-upscale-panel="closeUpscalePanel"
+            @apply-upscale-result="applyUpscaleResult"
+            @open-history="showUnifiedHistory = true; loadHistory()"
+            @close-history="showUnifiedHistory = false"
+            @restore-history="restoreFromHistory"
           />
 
           <!-- Remix Style Options -->

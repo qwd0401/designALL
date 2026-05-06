@@ -360,3 +360,23 @@ Started: Fri May  1 01:25:57 CST 2026
   - 120s timeout for upscale operations (may be slow for large images)
   - Factor must be exactly 2 or 4
 ---
+
+## [2026-05-06] - US-050
+- Added upscale API method to frontend services/api.ts
+- Added upscale state and functions to useAgent composable
+- Added upscale button (expand icon) to ImageDisplay header actions
+- Added upscale panel with 2x/4x factor selection
+- Shows result preview with original and new size comparison
+- User can apply result to replace current image or cancel
+- Loading state during upscale operation
+- Props and emits wired through ImageGeneratorView
+- Files changed:
+  - frontend/src/services/api.ts (added upscale method)
+  - frontend/src/composables/useAgent.ts (upscale state and functions)
+  - frontend/src/components/molecules/ImageDisplay.vue (upscale button and panel)
+  - frontend/src/components/organisms/ImageGeneratorView.vue (props/emits wiring)
+- **Learnings for future iterations:**
+  - Upscale panel is inline (not modal) for simpler UX
+  - upscaleResult holds preview until user confirms or cancels
+  - 2x = 2048x2048, 4x = 4096x4096 (from 1024x1024 base)
+---
