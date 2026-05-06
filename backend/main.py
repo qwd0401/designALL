@@ -1,6 +1,6 @@
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
-from .models import ProcessInputRequest, ClarifyRequest, ModifyRequest, SessionResponse, VariantsResponse, VariantImage, BatchGenerateResponse, RemixResponse, RemixStyleOption, StyleTransferRequest, StyleTransferResponse, RefineRequest, RefineResponse, AnalyzeResponse, InpaintRequest, InpaintResponse, HistoryEntry, HistoryListResponse, HistoryRestoreResponse, HistoryActionType, CapabilitiesResponse, CapabilityInfo, CapabilityStatus
+from .models import ProcessInputRequest, ClarifyRequest, ModifyRequest, SessionResponse, VariantsResponse, VariantImage, BatchGenerateResponse, RemixResponse, RemixStyleOption, StyleTransferRequest, StyleTransferResponse, RefineRequest, RefineResponse, AnalyzeResponse, InpaintRequest, InpaintResponse, HistoryEntry, HistoryListResponse, HistoryRestoreResponse, HistoryActionType, CapabilitiesResponse, CapabilityInfo, CapabilityStatus, UpscaleRequest, UpscaleResponse
 from .agent_service import AgentService
 from .question_pool import get_question_pool, PoolEntry
 from .config import LINK_API_KEY
@@ -331,6 +331,23 @@ async def analyze_image(session_id: str):
         raise HTTPException(status_code=404, detail=str(e))
     except Exception as e:
         print(f"Error in analyze: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@app.post("/api/sessions/{session_id}/upscale", response_model=UpscaleResponse)
+async def upscale_image(session_id: str, request: UpscaleRequest):
+    """Upscale a generated image to higher resolution."""
+    try:
+        result = agent_service.upscale(session_id, request.upscale_factor)
+        if result.action == "error":
+            raise HTTPException(status_code=400, detail=result.error)
+        return result
+    except HTTPException:
+        raise
+    except ValueError as e:
+        raise HTTPException(status_code=404, detail=str(e))
+    except Exception as e:
+        print(f"Error in upscale: {e}")
         raise HTTPException(status_code=500, detail=str(e))
 
 

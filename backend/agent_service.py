@@ -4,7 +4,7 @@ from image_gen_agent.linkapi_image_client import LinkAPIImageClient
 from image_gen_agent.clarifier_with_llm import create_linkapi_clarifier
 from image_gen_agent.llm_client import LinkAPILLMClient, LLMMessage
 from .session_manager import SessionManager
-from .models import SessionResponse, AgentStateEnum, ClarificationQuestion, RefineResponse, RefinementHistoryEntry, AnalyzeResponse, AnalysisSuggestion, InpaintResponse, HistoryEntry, HistoryRestoreResponse, HistoryActionType
+from .models import SessionResponse, AgentStateEnum, ClarificationQuestion, RefineResponse, RefinementHistoryEntry, AnalyzeResponse, AnalysisSuggestion, InpaintResponse, HistoryEntry, HistoryRestoreResponse, HistoryActionType, UpscaleResponse
 from datetime import datetime
 import uuid
 from .config import LINK_API_KEY, CLARIFIER_MODEL, IMAGE_MODEL, MAX_RETRIES
@@ -398,6 +398,59 @@ Only return the JSON array, nothing else."""
             )
 
         return self._format_response(session_id, result, agent.session.state)
+
+    def upscale(self, session_id: str, factor: int = 2) -> UpscaleResponse:
+        agent = self.session_manager.get(session_id)
+        image_url = agent.session.generated_image_url
+        if not image_url:
+            return UpscaleResponse(action="error", error="No generated image to upscale")
+
+        if factor not in (2, 4):
+            return UpscaleResponse(action="error", error="Upscale factor must be 2 or 4")
+
+        try:
+            headers = {
+                "Authorization": f"Bearer {LINK_API_KEY}",
+                "Content-Type": "application/json"
+            }
+
+            payload = {
+                "req_key": "high_aes_general_v21",
+                "image_url": image_url,
+                "scale": factor
+            }
+
+            response = requests.post(
+                "https://api.linkapi.org/volcv/v1?Action=CVProcess&Version=2022-08-31",
+                headers=headers,
+                json=payload,
+                timeout=120
+            )
+
+            if response.status_code == 200:
+                data = response.json()
+                upscaled_url = data.get("image_url") or data.get("data", [{}])[0].get("url")
+                if upscaled_url:
+                    self._record_history(
+                        session_id=session_id,
+                        action_type=HistoryActionType.INITIAL_GENERATE,
+                        source_image_url=image_url,
+                        result_image_url=upscaled_url,
+                        user_instruction=f"Upscale {factor}x",
+                        status="success"
+                    )
+                    return UpscaleResponse(
+                        action="complete",
+                        upscaled_image_url=upscaled_url,
+                        original_size="1024x1024",
+                        new_size=f"{1024*factor}x{1024*factor}"
+                    )
+
+            return UpscaleResponse(action="error", error="Upscale service unavailable")
+
+        except Exception as e:
+            print(f"Error in upscale: {e}")
+            return UpscaleResponse(action="error", error=str(e))
 
     def _format_response(self, session_id: str, result: Dict, state) -> SessionResponse:
         questions = None

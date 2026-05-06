@@ -342,3 +342,21 @@ Started: Fri May  1 01:25:57 CST 2026
   - dimensionLabels map normalizes dimension names to Chinese labels
   - Silent fail on pool fetch - pool starts empty and populates over time
 ---
+
+## [2026-05-06] - US-049
+- Added UpscaleRequest and UpscaleResponse models to backend/models.py
+- Added upscale(session_id, factor) method to AgentService
+- Uses LinkAPI CVProcess endpoint (high_aes_general_v21) for super-resolution
+- Supports 2x and 4x upscale factors
+- Returns upscaled_image_url, original_size, new_size
+- Records to session history on success
+- Added POST /api/sessions/{id}/upscale endpoint to main.py
+- Files changed:
+  - backend/models.py (added UpscaleRequest, UpscaleResponse)
+  - backend/agent_service.py (added upscale method)
+  - backend/main.py (added /upscale endpoint)
+- **Learnings for future iterations:**
+  - Upscale uses CVProcess API similar to inpaint (SeedEdit)
+  - 120s timeout for upscale operations (may be slow for large images)
+  - Factor must be exactly 2 or 4
+---
