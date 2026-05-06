@@ -1,18 +1,132 @@
-from typing import Dict
+from typing import Dict, List
 from image_gen_agent import ImageGenAgent
 from image_gen_agent.linkapi_image_client import LinkAPIImageClient
 from image_gen_agent.clarifier_with_llm import create_linkapi_clarifier
+from image_gen_agent.llm_client import LinkAPILLMClient, LLMMessage
 from .session_manager import SessionManager
-from .models import SessionResponse, AgentStateEnum, ClarificationQuestion
+from .models import SessionResponse, AgentStateEnum, ClarificationQuestion, RefineResponse, RefinementHistoryEntry, AnalyzeResponse, AnalysisSuggestion, InpaintResponse, HistoryEntry, HistoryRestoreResponse, HistoryActionType
+from datetime import datetime
+import uuid
 from .config import LINK_API_KEY, CLARIFIER_MODEL, IMAGE_MODEL, MAX_RETRIES
+from .question_pool import get_question_pool
+import json
+import requests
 
 
 class AgentService:
     def __init__(self):
         self.session_manager = SessionManager()
 
+    def _record_history(self, session_id: str, action_type: HistoryActionType,
+                        source_image_url: str = None, result_image_url: str = None,
+                        source_prompt: str = None, result_prompt: str = None,
+                        user_instruction: str = None, status: str = "success",
+                        error_message: str = None) -> HistoryEntry:
+        """Record a history entry for the session."""
+        agent = self.session_manager.get(session_id)
+        entry = HistoryEntry(
+            id=str(uuid.uuid4()),
+            session_id=session_id,
+            action_type=action_type,
+            source_image_url=source_image_url,
+            result_image_url=result_image_url,
+            source_prompt=source_prompt,
+            result_prompt=result_prompt,
+            user_instruction=user_instruction,
+            status=status,
+            error_message=error_message,
+            created_at=datetime.now(),
+            is_current=(status == "success")
+        )
+        # Mark all other entries as not current
+        for h in agent.session.history:
+            h["is_current"] = False
+        agent.session.history.append(entry.model_dump(mode="json"))
+        return entry
+
+    def reset_to_last_stable(self, session_id: str) -> HistoryRestoreResponse:
+        """Reset to the last successful history entry."""
+        agent = self.session_manager.get(session_id)
+        history_data = agent.session.history
+
+        # Find last successful entry
+        target = None
+        for h in reversed(history_data):
+            if h.get("status") == "success" and h.get("result_image_url"):
+                target = h
+                break
+
+        if not target:
+            return HistoryRestoreResponse(action="error", error="No stable version to restore")
+
+        result_image = target["result_image_url"]
+        result_prompt = target.get("result_prompt")
+
+        agent.session.generated_image_url = result_image
+
+        for h in history_data:
+            h["is_current"] = False
+        target["is_current"] = True
+
+        return HistoryRestoreResponse(
+            action="complete",
+            image_url=result_image,
+            prompt=result_prompt
+        )
+
+    def restore_history(self, session_id: str, history_id: str) -> HistoryRestoreResponse:
+        """Restore a historical version as the current image."""
+        agent = self.session_manager.get(session_id)
+        history_data = agent.session.history
+
+        # Find the target entry
+        target = None
+        for h in history_data:
+            if h["id"] == history_id:
+                target = h
+                break
+
+        if not target:
+            return HistoryRestoreResponse(action="error", error="History entry not found")
+
+        if target["status"] != "success":
+            return HistoryRestoreResponse(action="error", error="Cannot restore a failed entry")
+
+        result_image = target.get("result_image_url")
+        result_prompt = target.get("result_prompt")
+
+        if not result_image:
+            return HistoryRestoreResponse(action="error", error="No image in this history entry")
+
+        # Update current session state
+        agent.session.generated_image_url = result_image
+
+        # Mark all as not current, then mark target as current
+        for h in history_data:
+            h["is_current"] = False
+        target["is_current"] = True
+
+        # Record the restore action
+        restore_entry = self._record_history(
+            session_id=session_id,
+            action_type=HistoryActionType.HISTORY_RESTORE,
+            source_image_url=agent.session.generated_image_url,
+            result_image_url=result_image,
+            source_prompt=None,
+            result_prompt=result_prompt,
+            user_instruction=f"Restored from history {history_id}",
+            status="success"
+        )
+
+        return HistoryRestoreResponse(
+            action="complete",
+            image_url=result_image,
+            prompt=result_prompt,
+            history_entry=restore_entry
+        )
+
     def create_session(self) -> str:
-        clarifier = create_linkapi_clarifier(api_key=LINK_API_KEY, model=CLARIFIER_MODEL)
+        clarifier = create_linkapi_clarifier(api_key=LINK_API_KEY, model=CLARIFIER_MODEL, question_pool=get_question_pool())
         api_client = LinkAPIImageClient(api_key=LINK_API_KEY, model=IMAGE_MODEL)
         agent = ImageGenAgent(
             api_client=api_client,
@@ -37,6 +151,216 @@ class AgentService:
         result = agent.modify_intent(modifications)
         return self._format_response(session_id, result, agent.session.state)
 
+    def inpaint(self, session_id: str, mask_data: str, edit_prompt: str, image_url: str = None) -> InpaintResponse:
+        agent = self.session_manager.get(session_id)
+        source_url = image_url or agent.session.generated_image_url
+        if not source_url:
+            return InpaintResponse(action="error", error="No source image for inpainting")
+
+        try:
+            # Try SeedEdit instruction-based editing
+            headers = {
+                "Authorization": f"Bearer {LINK_API_KEY}",
+                "Content-Type": "application/json"
+            }
+
+            # Use SeedEdit for natural language instruction editing
+            payload = {
+                "req_key": "seed_edit",
+                "prompt": edit_prompt,
+                "image_url": source_url,
+                "model": "doubao-seedream-4-0-250828"
+            }
+
+            response = requests.post(
+                "https://api.linkapi.org/volcv/v1?Action=CVProcess&Version=2022-08-31",
+                headers=headers,
+                json=payload,
+                timeout=120
+            )
+
+            if response.status_code == 200:
+                data = response.json()
+                # Extract image URL from response
+                edited_url = data.get("image_url") or data.get("data", [{}])[0].get("url")
+                if edited_url:
+                    self._record_history(
+                        session_id=session_id,
+                        action_type=HistoryActionType.INPAINT,
+                        source_image_url=source_url,
+                        result_image_url=edited_url,
+                        user_instruction=edit_prompt,
+                        status="success"
+                    )
+                    return InpaintResponse(action="complete", edited_image_url=edited_url)
+
+            # Fallback: generate new image with edit context
+            from image_gen_agent.prompt_builder import PromptBuilder
+            prompt_builder = PromptBuilder()
+            base_prompt = prompt_builder.build(agent.session.intent)
+            combined_prompt = f"{base_prompt}, {edit_prompt}"
+
+            api_client = LinkAPIImageClient(api_key=LINK_API_KEY, model=IMAGE_MODEL)
+            gen_response = api_client.generate(prompt=combined_prompt, width=512, height=512)
+
+            if gen_response.is_success and gen_response.image_url:
+                self._record_history(
+                    session_id=session_id,
+                    action_type=HistoryActionType.INPAINT,
+                    source_image_url=source_url,
+                    result_image_url=gen_response.image_url,
+                    user_instruction=edit_prompt,
+                    status="success"
+                )
+                return InpaintResponse(action="complete", edited_image_url=gen_response.image_url)
+
+            self._record_history(
+                session_id=session_id,
+                action_type=HistoryActionType.INPAINT,
+                source_image_url=source_url,
+                user_instruction=edit_prompt,
+                status="failed",
+                error_message="Inpainting failed"
+            )
+            return InpaintResponse(action="error", error="Inpainting failed")
+
+        except Exception as e:
+            print(f"Error in inpaint: {e}")
+            self._record_history(
+                session_id=session_id,
+                action_type=HistoryActionType.INPAINT,
+                source_image_url=source_url,
+                user_instruction=edit_prompt,
+                status="failed",
+                error_message=str(e)
+            )
+            return InpaintResponse(action="error", error=str(e))
+
+    def analyze(self, session_id: str) -> AnalyzeResponse:
+        agent = self.session_manager.get(session_id)
+        image_url = agent.session.generated_image_url
+        if not image_url:
+            return AnalyzeResponse(action="error", error="No generated image to analyze")
+
+        try:
+            headers = {
+                "Authorization": f"Bearer {LINK_API_KEY}",
+                "Content-Type": "application/json"
+            }
+
+            system_prompt = """You are an expert image analyst. Analyze the given image and provide specific optimization suggestions across these dimensions:
+- Composition (构图): layout, framing, rule of thirds
+- Color/Tone (色调): color harmony, contrast, saturation
+- Detail (细节): sharpness, texture, fine elements
+- Subject Ratio (主体占比): subject prominence, background balance
+
+For each suggestion, provide:
+1. The dimension name
+2. A brief description of what could be improved
+3. A specific prompt modification that would address it
+
+Respond in this exact JSON format:
+[
+  {"dimension": "构图", "description": "...", "suggested_prompt": "..."},
+  {"dimension": "色调", "description": "...", "suggested_prompt": "..."},
+  {"dimension": "细节", "description": "...", "suggested_prompt": "..."},
+  {"dimension": "主体占比", "description": "...", "suggested_prompt": "..."}
+]
+
+Only return the JSON array, nothing else."""
+
+            payload = {
+                "model": "gpt-4o",
+                "messages": [
+                    {"role": "system", "content": system_prompt},
+                    {
+                        "role": "user",
+                        "content": [
+                            {"type": "image_url", "image_url": {"url": image_url}},
+                            {"type": "text", "text": "Please analyze this image and provide optimization suggestions."}
+                        ]
+                    }
+                ],
+                "max_tokens": 800,
+                "temperature": 0.7
+            }
+
+            response = requests.post(
+                "https://api.linkapi.org/v1/chat/completions",
+                headers=headers,
+                json=payload,
+                timeout=60
+            )
+            response.raise_for_status()
+
+            data = response.json()
+            content = data["choices"][0]["message"]["content"].strip()
+
+            # Parse JSON from response
+            json_start = content.find('[')
+            json_end = content.rfind(']') + 1
+            if json_start >= 0 and json_end > json_start:
+                raw_suggestions = json.loads(content[json_start:json_end])
+                suggestions = [
+                    AnalysisSuggestion(
+                        dimension=s.get("dimension", "其他"),
+                        description=s.get("description", ""),
+                        suggested_prompt=s.get("suggested_prompt", "")
+                    )
+                    for s in raw_suggestions[:4]
+                ]
+            else:
+                return AnalyzeResponse(action="error", error="Could not parse analysis results")
+
+            return AnalyzeResponse(action="complete", suggestions=suggestions)
+
+        except Exception as e:
+            print(f"Error in analyze: {e}")
+            return AnalyzeResponse(action="error", error=str(e))
+
+    def refine(self, session_id: str, feedback: str) -> RefineResponse:
+        agent = self.session_manager.get(session_id)
+        source_image = agent.session.generated_image_url
+        source_prompt = agent.session.refinement_history[-1]["refined_prompt"] if agent.session.refinement_history else None
+        llm = LinkAPILLMClient(api_key=LINK_API_KEY, max_tokens=400, temperature=0.7)
+        result = agent.refine_with_feedback(feedback, llm_client=llm)
+
+        history = [
+            RefinementHistoryEntry(feedback=h["feedback"], refined_prompt=h["refined_prompt"])
+            for h in result.get("refinement_history", [])
+        ]
+
+        # Record history
+        if result.get("action") == "complete":
+            self._record_history(
+                session_id=session_id,
+                action_type=HistoryActionType.REFINEMENT,
+                source_image_url=source_image,
+                result_image_url=result.get("image_url"),
+                source_prompt=source_prompt,
+                result_prompt=result.get("refined_prompt"),
+                user_instruction=feedback,
+                status="success"
+            )
+        elif result.get("action") == "error":
+            self._record_history(
+                session_id=session_id,
+                action_type=HistoryActionType.REFINEMENT,
+                source_image_url=source_image,
+                source_prompt=source_prompt,
+                user_instruction=feedback,
+                status="failed",
+                error_message=result.get("message", "Refinement failed")
+            )
+
+        return RefineResponse(
+            action=result.get("action", "error"),
+            refined_prompt=result.get("refined_prompt"),
+            image_url=result.get("image_url"),
+            refinement_history=history,
+            error=result.get("message") if result.get("action") == "error" else None
+        )
+
     def generate(self, session_id: str) -> SessionResponse:
         agent = self.session_manager.get(session_id)
         # Prepend user negative prompt to default if provided
@@ -51,6 +375,28 @@ class AgentService:
             agent.prompt_builder.build_negative_prompt = original_build_neg
         else:
             result = agent.confirm_and_generate()
+
+        # Record history
+        from image_gen_agent.prompt_builder import PromptBuilder
+        prompt_builder = PromptBuilder()
+        prompt = prompt_builder.build(agent.session.intent)
+        if result.get("action") == "complete" and result.get("image_url"):
+            self._record_history(
+                session_id=session_id,
+                action_type=HistoryActionType.INITIAL_GENERATE,
+                result_image_url=result["image_url"],
+                result_prompt=prompt,
+                status="success"
+            )
+        elif result.get("action") == "error":
+            self._record_history(
+                session_id=session_id,
+                action_type=HistoryActionType.INITIAL_GENERATE,
+                source_prompt=prompt,
+                status="failed",
+                error_message=result.get("message", "Generation failed")
+            )
+
         return self._format_response(session_id, result, agent.session.state)
 
     def _format_response(self, session_id: str, result: Dict, state) -> SessionResponse:

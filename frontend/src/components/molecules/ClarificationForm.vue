@@ -80,7 +80,10 @@ function goToStep(index: number) {
         <div class="questions-container">
           <TransitionWrapper name="slide-right" mode="out-in">
             <div :key="currentStep" class="question-step">
-              <h3 class="question-text">{{ currentQuestion.question }}</h3>
+              <div class="question-header">
+                <h3 class="question-text">{{ currentQuestion.question }}</h3>
+                <Badge v-if="currentQuestion.source === 'pool'" variant="success" size="sm">推荐</Badge>
+              </div>
 
               <div class="options">
                 <button
@@ -266,6 +269,12 @@ function goToStep(index: number) {
   display: flex;
   flex-direction: column;
   gap: var(--spacing-4);
+}
+
+.question-header {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-2);
 }
 
 .question-text {

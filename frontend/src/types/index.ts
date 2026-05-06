@@ -2,6 +2,7 @@ export interface ClarificationQuestion {
   dimension: string
   question: string
   options?: string[]
+  source?: 'pool' | 'llm'
 }
 
 export type FlowState = 'INIT' | 'CLARIFYING' | 'CONFIRMED' | 'GENERATING' | 'DONE' | 'ERROR'
@@ -110,4 +111,71 @@ export class RateLimitError extends Error {
     this.name = 'RateLimitError'
     this.retryAfter = retryAfter
   }
+}
+
+export interface RefinementHistoryEntry {
+  feedback: string
+  refined_prompt: string
+}
+
+export interface RefineResponse {
+  action: string
+  refined_prompt?: string
+  image_url?: string
+  refinement_history: RefinementHistoryEntry[]
+  error?: string
+}
+
+export interface RefinementMessage {
+  role: 'user' | 'assistant'
+  content: string
+  timestamp: number
+  imageUrl?: string
+}
+
+export interface AnalysisSuggestion {
+  dimension: string
+  description: string
+  suggested_prompt: string
+}
+
+export interface AnalyzeResponse {
+  action: string
+  suggestions: AnalysisSuggestion[]
+  error?: string
+}
+
+export interface InpaintResponse {
+  action: string
+  edited_image_url?: string
+  error?: string
+}
+
+export type HistoryActionType = 'initial_generate' | 'refinement' | 'inpaint' | 'analysis_suggestion' | 'style_transfer' | 'variant_select' | 'history_restore'
+
+export interface HistoryEntry {
+  id: string
+  session_id: string
+  action_type: HistoryActionType
+  source_image_url?: string
+  result_image_url?: string
+  source_prompt?: string
+  result_prompt?: string
+  user_instruction?: string
+  status: 'success' | 'failed' | 'cancelled'
+  error_message?: string
+  created_at: string
+  is_current: boolean
+}
+
+export interface HistoryListResponse {
+  history: HistoryEntry[]
+}
+
+export interface HistoryRestoreResponse {
+  action: string
+  image_url?: string
+  prompt?: string
+  history_entry?: HistoryEntry
+  error?: string
 }

@@ -109,7 +109,7 @@ class ImageGenAgent:
             return {
                 "action": "clarify",
                 "questions": [
-                    {"dimension": q.dimension, "question": q.question, "options": q.options}
+                    {"dimension": q.dimension, "question": q.question, "options": q.options, "source": q.source}
                     for q in questions
                 ]
             }
@@ -259,6 +259,108 @@ class ImageGenAgent:
             if self.on_error:
                 self.on_error(error_msg)
 
+            return {
+                "action": "error",
+                "message": f"Exception: {error_msg}"
+            }
+
+    def refine_with_feedback(self, feedback: str, llm_client=None) -> Dict[str, Any]:
+        """
+        迭代式优化：根据用户反馈修改提示词并重新生成图片
+
+        Args:
+            feedback: 用户的修改意见文本
+            llm_client: LLM 客户端（用于理解上下文并修改提示词）
+
+        Returns:
+            Dict 包含 refined_prompt, image_url, refinement_history
+        """
+        self._log(f"Processing refinement feedback: '{feedback}'")
+
+        # 获取当前提示词
+        current_prompt = self.prompt_builder.build(self.session.intent)
+
+        # 构建优化历史上下文
+        history_context = ""
+        if self.session.refinement_history:
+            history_context = "\n\nPrevious modifications:\n"
+            for i, entry in enumerate(self.session.refinement_history, 1):
+                history_context += f"{i}. Feedback: {entry['feedback']} → Refined: {entry['refined_prompt']}\n"
+
+        # 使用 LLM 理解反馈并修改提示词
+        if llm_client:
+            try:
+                from .llm_client import LLMMessage
+                system_prompt = """You are an expert at refining image generation prompts based on user feedback.
+Given the current prompt, the user's feedback, and the modification history, produce a refined prompt that incorporates the feedback while preserving the core subject.
+
+Rules:
+- Keep the main subject intact unless the feedback explicitly changes it
+- Incorporate the user's specific modifications
+- Maintain style and quality descriptors from the original prompt
+- Output ONLY the refined prompt, nothing else"""
+
+                user_message = f"Current prompt: {current_prompt}{history_context}\n\nUser feedback: {feedback}\n\nRefined prompt:"
+
+                messages = [
+                    LLMMessage(role="system", content=system_prompt),
+                    LLMMessage(role="user", content=user_message)
+                ]
+
+                response = llm_client.chat(messages)
+                refined_prompt = response.content.strip()
+            except Exception as e:
+                self._log(f"LLM refinement failed, using fallback: {e}")
+                refined_prompt = f"{current_prompt}, {feedback}"
+        else:
+            # Fallback: simple append
+            refined_prompt = f"{current_prompt}, {feedback}"
+
+        # 更新意图的 details 以记录优化
+        self.session.intent.details["last_refined_prompt"] = refined_prompt
+
+        # 记录到优化历史
+        self.session.refinement_history.append({
+            "feedback": feedback,
+            "refined_prompt": refined_prompt
+        })
+
+        # 重新生成图片
+        self._set_state(AgentState.GENERATING)
+
+        try:
+            negative_prompt = self.prompt_builder.build_negative_prompt(self.session.intent)
+            response = self.api_client.generate(
+                prompt=refined_prompt,
+                negative_prompt=negative_prompt,
+                width=512,
+                height=512
+            )
+
+            if response.is_success:
+                self._set_state(AgentState.DONE)
+                self.session.generated_image_url = response.image_url
+
+                if self.on_image_generated:
+                    self.on_image_generated(response.image_url)
+
+                return {
+                    "action": "complete",
+                    "refined_prompt": refined_prompt,
+                    "image_url": response.image_url,
+                    "refinement_history": self.session.refinement_history
+                }
+            else:
+                self._set_state(AgentState.ERROR)
+                self.session.error_message = response.error_message
+                return {
+                    "action": "error",
+                    "message": response.error_message
+                }
+        except Exception as e:
+            self._set_state(AgentState.ERROR)
+            error_msg = str(e)
+            self.session.error_message = error_msg
             return {
                 "action": "error",
                 "message": f"Exception: {error_msg}"

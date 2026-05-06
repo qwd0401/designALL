@@ -1,0 +1,292 @@
+{
+  "project": "AI文生图生成器 - 完整PRD规划",
+  "branchName": "ralph/enhancements",
+  "description": "基于PRD完整规划：Phase 4 基础设施补全 + 推荐问池 + 未来功能（超分、参考图、抠图换背景）",
+  "userStories": [
+    {
+      "id": "US-039",
+      "title": "Backend: 统一历史记录模型与端点",
+      "description": "As a user, I want all image-changing operations tracked in a unified history with action types, source/result images, and status, so that I can trace my entire creative process.",
+      "acceptanceCriteria": [
+        "models.py 新增 HistoryActionType 枚举：initial_generate, refinement, inpaint, analysis_suggestion, style_transfer, variant_select, history_restore",
+        "models.py 新增 HistoryEntry 模型：id, session_id, action_type, source_image_url, result_image_url, source_prompt, result_prompt, user_instruction, status(success/failed/cancelled), error_message, created_at, is_current",
+        "SessionState 新增 history: list[HistoryEntry] 字段",
+        "main.py 新增 GET /api/sessions/{id}/history 端点返回完整历史列表",
+        "main.py 新增 POST /api/sessions/{id}/history/{history_id}/restore 端点恢复历史版本",
+        "所有现有操作（refine, inpaint, analyze suggestion）成功和失败时自动写入 history",
+        "Typecheck passes"
+      ],
+      "priority": 1,
+      "passes": true,
+      "notes": "PRD 3.2 优化历史记录 + 2.5 历史记录数据范围"
+    },
+    {
+      "id": "US-040",
+      "title": "Frontend: 扩展 HistoryItem 类型与 restore 方法",
+      "description": "As a developer, I need to extend the frontend types and composables to support the unified history model with action types and version restoration.",
+      "acceptanceCriteria": [
+        "types/index.ts 扩展 HistoryItem：添加 action_type, source_image_url, result_image_url, source_prompt, result_prompt, user_instruction, status, error_message 字段",
+        "types/index.ts 新增 HistoryActionType 类型",
+        "services/api.ts 新增 getHistory(sessionId) 和 restoreHistory(sessionId, historyId) API 调用",
+        "useAgent.ts 新增 history 列表 ref、loadHistory()、restoreFromHistory(historyId) 方法",
+        "restoreFromHistory 成功后更新 currentImage、currentPrompt 和 refinementMessages",
+        "所有 Phase 4 操作完成后自动调用 loadHistory()",
+        "Typecheck passes"
+      ],
+      "priority": 2,
+      "passes": true,
+      "notes": "依赖 US-039"
+    },
+    {
+      "id": "US-041",
+      "title": "Frontend: HistoryPanel 历史版本面板组件",
+      "description": "As a user, I want a visual timeline of all my image versions with thumbnails, action types, and timestamps, so that I can review my creative process and restore any previous version.",
+      "acceptanceCriteria": [
+        "新建 frontend/src/components/molecules/HistoryPanel.vue",
+        "展示历史记录时间线，每条显示：缩略图、操作类型图标、操作时间、用户指令摘要",
+        "当前版本有明确高亮标识",
+        "失败记录显示错误图标和失败原因，不提供恢复按钮",
+        "成功记录显示恢复按钮，点击后调用 restoreFromHistory",
+        "恢复操作有二次确认提示",
+        "在 ImageDisplay.vue 中添加「历史」按钮入口",
+        "Typecheck passes",
+        "Verify in browser using dev-browser skill"
+      ],
+      "priority": 3,
+      "passes": true,
+      "notes": "PRD 3.2.4 展示规则 + 3.2.5 回退规则"
+    },
+    {
+      "id": "US-042",
+      "title": "Backend: 能力降级检测端点",
+      "description": "As a user, I want the system to detect when external AI capabilities are unavailable and gracefully disable features, so that I don't enter dead-end workflows.",
+      "acceptanceCriteria": [
+        "main.py 新增 GET /api/capabilities 端点",
+        "检测图片生成服务可用性（GPT-Image-2 via LinkAPI）",
+        "检测图片编辑服务可用性（SeedEdit 端点）",
+        "检测图片分析服务可用性（多模态对话接口）",
+        "返回 capabilities 对象：image_generation, image_editing, image_analysis 各有 status(available/unavailable/unknown) 和 message",
+        "检测逻辑使用轻量级请求或配置检查，不消耗生成额度",
+        "Typecheck passes"
+      ],
+      "priority": 4,
+      "passes": true,
+      "notes": "PRD 3.6 能力降级机制"
+    },
+    {
+      "id": "US-043",
+      "title": "Frontend: 能力降级 composable 与 UI 适配",
+      "description": "As a user, I want the UI to automatically hide or disable features when their backing AI services are unavailable, with clear messages about alternative actions.",
+      "acceptanceCriteria": [
+        "新增 frontend/src/composables/useCapabilities.ts",
+        "composable 调用 GET /api/capabilities 并暴露 capabilities ref",
+        "提供 isImageGenerationAvailable、isImageEditingAvailable、isImageAnalysisAvailable 计算属性",
+        "ImageDisplay.vue：局部重绘按钮在 editing 不可用时置灰并 tooltip 提示替代操作",
+        "ImageDisplay.vue：AI 分析按钮在 analysis 不可用时置灰并 tooltip 提示",
+        "RefinementChat.vue：输入框在 generation 不可用时禁用并提示",
+        "应用启动时自动调用 loadCapabilities()",
+        "Typecheck passes"
+      ],
+      "priority": 5,
+      "passes": true,
+      "notes": "PRD 3.6.4 功能级降级规则"
+    },
+    {
+      "id": "US-044",
+      "title": "统一错误恢复与状态重置机制",
+      "description": "As a user, when an AI operation fails, I want clear error messages, a retry button, and a way to return to my last stable image, so that I never lose my work.",
+      "acceptanceCriteria": [
+        "backend agent_service.py 新增 reset_to_last_stable(session_id) 方法",
+        "useAgent.ts 中 refine/analyze/inpaint 方法的 catch 块：设置 error 状态、保留当前图片和提示词",
+        "ImageDisplay.vue 新增错误状态 UI：错误消息条、重试按钮、返回稳定版本按钮",
+        "重试按钮重新执行上次失败的操作（使用相同输入参数）",
+        "返回稳定版本按钮调用 resetToStable 清除错误状态",
+        "处理中状态下禁用所有会改变图片的操作按钮",
+        "Typecheck passes"
+      ],
+      "priority": 6,
+      "passes": true,
+      "notes": "PRD 3.5 统一错误恢复机制"
+    },
+    {
+      "id": "US-045",
+      "title": "Backend: 推荐问池 - 数据模型与 API 端点",
+      "description": "As a system, I want to store clarification questions in a persistent pool indexed by dimension, so that future sessions can reuse previously generated questions without calling the LLM again.",
+      "acceptanceCriteria": [
+        "新建 backend/question_pool.py，实现 QuestionPool 类",
+        "数据模型 PoolEntry：id, question, dimension(subject/style/mood/composition/detail), options(list[str]), usage_count(int), hit_count(int), created_at",
+        "存储为 JSON 文件 backend/data/questions_pool.json，启动时加载，变更时写入",
+        "提供 get_by_dimension(dimension) -> list[PoolEntry] 方法",
+        "提供 add_entry(entry) 方法，自动去重（相同 question + dimension 不重复添加）",
+        "提供 record_hit(entry_id) 方法，命中时 usage_count += 1",
+        "main.py 新增 GET /api/question-pool?dimension=xxx 端点",
+        "main.py 新增 POST /api/question-pool 端点（添加新条目）",
+        "Typecheck passes"
+      ],
+      "priority": 7,
+      "passes": true,
+      "notes": "推荐问池基础设施，独立模块"
+    },
+    {
+      "id": "US-046",
+      "title": "推荐问池 - 澄清流程集成与自动入库",
+      "description": "As a user, when I enter a vague description, the system should first check the question pool for matching dimension questions and use them directly, falling back to LLM generation only when the pool has no match. Newly generated questions are automatically saved to the pool for future reuse.",
+      "acceptanceCriteria": [
+        "clarifier_with_llm.py 修改澄清逻辑：先按维度查询 question_pool",
+        "池中有匹配问题时直接使用，不再调用 LLM，record_hit 记录命中",
+        "池中无匹配时调用 LLM 生成，生成后自动 add_entry 入库",
+        "每个维度至少命中 1 条池中问题时，整体 LLM 调用次数减少",
+        "前端澄清 UI 能展示池中来源的问题（可加来源标记）",
+        "多次使用后 questions_pool.json 文件中条目数递增",
+        "Typecheck passes",
+        "Verify in browser using dev-browser skill"
+      ],
+      "priority": 8,
+      "passes": true,
+      "notes": "依赖 US-045，核心价值：越用越快、越用越准"
+    },
+    {
+      "id": "US-047",
+      "title": "Backend: 推荐问池 - 随机推荐端点",
+      "description": "As a user, when I haven't typed anything yet, I want to see random suggested prompts from the question pool so that I can get inspiration and start creating immediately.",
+      "acceptanceCriteria": [
+        "question_pool.py 新增 get_random(count=5, dimension=None) -> list[PoolEntry] 方法",
+        "从池中随机选取指定数量条目，优先选取 usage_count 高的（加权随机）",
+        "可选按 dimension 过滤",
+        "main.py 新增 GET /api/question-pool/random?count=5&dimension=xxx 端点",
+        "返回随机推荐问列表，每条含 question, dimension, options",
+        "池为空时返回空列表，不报错",
+        "Typecheck passes"
+      ],
+      "priority": 9,
+      "passes": false,
+      "notes": "依赖 US-045，为前端空输入推荐提供数据"
+    },
+    {
+      "id": "US-048",
+      "title": "Frontend: 空输入时展示随机推荐问",
+      "description": "As a user, when the input field is empty, I want to see clickable suggested prompts from the pool, so that I can get inspired and start creating without thinking of what to type.",
+      "acceptanceCriteria": [
+        "输入框为空时自动调用 GET /api/question-pool/random 获取推荐问",
+        "推荐问以标签/卡片形式展示在输入框下方",
+        "点击推荐问自动填入输入框并可直接提交",
+        "每次刷新或清空输入框时重新随机加载",
+        "推荐问展示维度标签（主体/风格/氛围等）便于用户理解",
+        "池为空时不展示推荐区域，不报错",
+        "Typecheck passes",
+        "Verify in browser using dev-browser skill"
+      ],
+      "priority": 10,
+      "passes": false,
+      "notes": "依赖 US-047，提升首次使用体验和池子价值感知"
+    },
+    {
+      "id": "US-049",
+      "title": "Backend: 图片超分辨率端点",
+      "description": "As a user, I want to upscale my generated image to higher resolution, so that I can get clearer and more detailed results for printing or professional use.",
+      "acceptanceCriteria": [
+        "main.py 新增 POST /api/sessions/{id}/upscale 端点",
+        "请求包含 upscale_factor (2 或 4)",
+        "agent_service.py 新增 upscale(session_id, factor) 方法，调用超分服务",
+        "响应包含 upscaled_image_url, original_size, new_size",
+        "超分结果保存到会话历史，原图不被覆盖",
+        "超分服务不可用时返回明确错误信息",
+        "Typecheck passes"
+      ],
+      "priority": 11,
+      "passes": false,
+      "notes": "PRD 3.17 图片超分辨率"
+    },
+    {
+      "id": "US-050",
+      "title": "Frontend: 超分辨率组件与集成",
+      "description": "As a user, I want a simple UI to upscale my image with a choice of 2x or 4x, and see the result with size comparison.",
+      "acceptanceCriteria": [
+        "ImageDisplay.vue 添加「超分辨率」按钮入口（仅在已有图片时可用）",
+        "点击后弹出选择面板：2x / 4x 倍率选项",
+        "调用 POST /api/sessions/{id}/upscale",
+        "处理中显示加载状态（超分可能耗时较长）",
+        "完成后展示结果图片，显示原尺寸和新尺寸",
+        "用户可选择使用超分结果替换当前图片或取消",
+        "Typecheck passes",
+        "Verify in browser using dev-browser skill"
+      ],
+      "priority": 12,
+      "passes": false,
+      "notes": "依赖 US-047"
+    },
+    {
+      "id": "US-051",
+      "title": "Backend: 参考图引导生成端点",
+      "description": "As a user, I want to upload a reference image and have the system generate a new image guided by its style, composition, or color tone.",
+      "acceptanceCriteria": [
+        "main.py 新增 POST /api/sessions/{id}/reference-generate 端点",
+        "请求包含 reference_image (base64 或 URL), description (文字描述), reference_strength (0.0-1.0, 默认 0.5)",
+        "agent_service.py 新增 reference_generate(session_id, ref_image, description, strength) 方法",
+        "结合参考图和文字描述调用图片生成服务",
+        "响应包含 generated_image_url, used_prompt",
+        "未上传参考图时返回 400 错误",
+        "未输入描述时返回 400 错误",
+        "Typecheck passes"
+      ],
+      "priority": 13,
+      "passes": false,
+      "notes": "PRD 3.18 参考图引导生成"
+    },
+    {
+      "id": "US-052",
+      "title": "Frontend: 参考图上传与引导生成界面",
+      "description": "As a user, I want to upload a reference image, set how strongly it influences the result, enter a description, and generate a new image.",
+      "acceptanceCriteria": [
+        "ImageDisplay.vue 添加「参考图生成」按钮入口",
+        "点击后弹出参考图面板：图片上传区域、参考强度滑块 (0-100%)、描述输入框、生成按钮",
+        "上传区域支持点击选择和拖拽上传",
+        "参考强度滑块实时显示百分比",
+        "调用 POST /api/sessions/{id}/reference-generate",
+        "处理中显示加载状态",
+        "生成成功后展示结果，用户可确认使用或取消",
+        "Typecheck passes",
+        "Verify in browser using dev-browser skill"
+      ],
+      "priority": 14,
+      "passes": false,
+      "notes": "依赖 US-049"
+    },
+    {
+      "id": "US-053",
+      "title": "Backend: 智能抠图与背景替换端点",
+      "description": "As a user, I want to remove the background from my image and optionally replace it with a new AI-generated background.",
+      "acceptanceCriteria": [
+        "main.py 新增 POST /api/sessions/{id}/remove-background 端点，返回透明背景图片",
+        "main.py 新增 POST /api/sessions/{id}/replace-background 端点，请求包含 background_description",
+        "agent_service.py 新增 remove_background(session_id) 和 replace_background(session_id, description) 方法",
+        "抠图结果保留主体，背景变为透明",
+        "背景替换基于抠图结果和用户描述生成新背景",
+        "结果保存到会话历史，原图不被覆盖",
+        "Typecheck passes"
+      ],
+      "priority": 15,
+      "passes": false,
+      "notes": "PRD 3.19 智能抠图与背景替换"
+    },
+    {
+      "id": "US-054",
+      "title": "Frontend: 抠图与背景替换界面",
+      "description": "As a user, I want to remove the background from my image with one click, then optionally type a description to generate a new background.",
+      "acceptanceCriteria": [
+        "ImageDisplay.vue 添加「抠图换背景」按钮入口",
+        "点击后进入背景编辑面板：原图预览、抠图结果预览、背景描述输入框",
+        "「一键抠图」按钮调用 POST /api/sessions/{id}/remove-background",
+        "抠图成功后展示透明背景预览（棋盘格背景表示透明）",
+        "背景描述输入框 + 「替换背景」按钮调用 POST /api/sessions/{id}/replace-background",
+        "替换成功后展示新背景预览",
+        "用户可确认保存（替换当前图片）或取消",
+        "Typecheck passes",
+        "Verify in browser using dev-browser skill"
+      ],
+      "priority": 16,
+      "passes": false,
+      "notes": "依赖 US-051"
+    }
+  ]
+}

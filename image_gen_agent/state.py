@@ -60,6 +60,7 @@ class ClarificationQuestion:
     dimension: str                        # 维度名称，如 "style", "subject", "atmosphere"
     question: str                         # 问题的具体文字
     options: Optional[List[str]] = None   # 可选的答案选项列表
+    source: Optional[str] = None          # 来源标记: "pool" 或 "llm"
 
 
 @dataclass
@@ -75,6 +76,8 @@ class SessionState:
     answers: Dict[str, str] = field(default_factory=dict)        # 用户已回答的内容
     generated_image_url: Optional[str] = None                    # 生成图像的URL
     error_message: Optional[str] = None                          # 错误信息
+    refinement_history: List[Dict[str, str]] = field(default_factory=list)  # 迭代优化历史
+    history: List[Dict[str, Any]] = field(default_factory=list)  # 统一历史记录
 
     def reset(self):
         """重置会话到初始状态"""
@@ -84,3 +87,5 @@ class SessionState:
         self.answers = {}
         self.generated_image_url = None
         self.error_message = None
+        self.refinement_history = []
+        self.history = []

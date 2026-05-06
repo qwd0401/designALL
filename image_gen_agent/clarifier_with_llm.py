@@ -20,69 +20,79 @@ class LLMClarifier(Clarifier):
 
     继承自规则型 Clarifier，使用LLM进行更深入的意图分析。
     当LLM分析失败时会自动回退到父类的规则型分析。
+    集成问题池：优先使用池中已有问题，减少LLM调用。
     """
 
-    def __init__(self, llm_client: LLMClient, use_llm: bool = True, **kwargs):
-        """
-        初始化LLM澄清器
-
-        Args:
-            llm_client: LLM客户端实例
-            use_llm: 是否使用LLM（设为False可强制使用规则回退）
-            **kwargs: 传递给父类 Clarifier 的额外参数
-        """
+    def __init__(self, llm_client: LLMClient, use_llm: bool = True, question_pool=None, **kwargs):
         super().__init__(use_llm=use_llm, **kwargs)
         self.llm_client = llm_client
+        self.question_pool = question_pool
 
     def analyze(self, user_input: str) -> Tuple[bool, List[ClarificationQuestion], UserIntent]:
-        """
-        使用LLM分析用户输入，智能判断是否需要澄清
-
-        Args:
-            user_input: 用户的文本描述
-
-        Returns:
-            (needs_clarification, questions, extracted_intent):
-                - needs_clarification: 是否需要澄清
-                - questions: 澄清问题列表
-                - extracted_intent: 提取的意图
-        """
-        # 先做规则型分析作为基准
         intent = self._extract_intent(user_input)
 
-        # 尝试LLM分析
         try:
             llm_result = self._llm_analyze(user_input, intent)
 
             if llm_result:
-                # 将LLM结果与规则提取结果合并
                 intent = self._merge_intent(intent, llm_result.get("intent", {}))
 
-                # 根据LLM分析结果判断是否需要澄清
                 if llm_result.get("needs_clarification", False):
-                    questions = self._llm_questions_to_clarification(
-                        llm_result.get("suggested_questions", [])
-                    )
+                    llm_questions = llm_result.get("suggested_questions", [])
+                    questions = self._resolve_questions_with_pool(llm_questions)
                     return True, questions, intent
 
         except Exception as e:
-            # LLM失败时回退到规则型分析
             print(f"[LLM Clarifier] Warning: LLM analysis failed ({e}), using rule-based fallback")
 
-        # 回退到父类的规则型逻辑
         return super().analyze(user_input)
 
+    def _resolve_questions_with_pool(
+        self, llm_questions: List[Dict[str, Any]]
+    ) -> List[ClarificationQuestion]:
+        """Resolve questions using pool first, falling back to LLM."""
+        resolved = []
+        dimensions_from_pool = set()
+
+        if self.question_pool:
+            for q in llm_questions:
+                dimension = q.get("dimension", "general")
+                pool_entries = self.question_pool.get_by_dimension(dimension)
+
+                if pool_entries:
+                    # Use the most popular pool entry
+                    best = max(pool_entries, key=lambda e: e.hit_count + e.usage_count)
+                    resolved.append(ClarificationQuestion(
+                        dimension=best.dimension,
+                        question=best.question,
+                        options=best.options or q.get("options"),
+                        source="pool"
+                    ))
+                    self.question_pool.record_hit(best.id)
+                    dimensions_from_pool.add(dimension)
+
+        # Add LLM questions for dimensions not covered by pool
+        for q in llm_questions:
+            dimension = q.get("dimension", "general")
+            if dimension not in dimensions_from_pool:
+                resolved.append(ClarificationQuestion(
+                    dimension=dimension,
+                    question=q.get("question", "请提供更多信息"),
+                    options=q.get("options"),
+                    source="llm"
+                ))
+                # Auto-save new LLM question to pool
+                if self.question_pool:
+                    from .question_pool import PoolEntry
+                    self.question_pool.add_entry(PoolEntry(
+                        question=q.get("question", ""),
+                        dimension=dimension,
+                        options=q.get("options", []),
+                    ))
+
+        return resolved
+
     def _llm_analyze(self, user_input: str, current_intent: UserIntent) -> Optional[Dict[str, Any]]:
-        """
-        调用LLM分析用户意图
-
-        Args:
-            user_input: 用户输入文本
-            current_intent: 当前已提取的意图
-
-        Returns:
-            LLM分析结果字典，失败时返回None
-        """
         system_prompt = """你是一个专业的图像生成意图分析助手。你的任务是分析用户的图像生成需求，判断是否需要澄清，并提取关键信息。
 
 请分析以下维度：
@@ -127,10 +137,8 @@ class LLMClarifier(Clarifier):
 
         response = self.llm_client.chat(messages)
 
-        # 解析LLM返回的JSON
         content = response.content.strip()
 
-        # 处理可能的代码块格式
         if "```json" in content:
             content = content.split("```json")[1].split("```")[0].strip()
         elif "```" in content:
@@ -140,18 +148,6 @@ class LLMClarifier(Clarifier):
         return result
 
     def _merge_intent(self, base: UserIntent, llm_intent: Dict[str, Any]) -> UserIntent:
-        """
-        将LLM提取的意图与基础意图合并
-
-        LLM结果优先覆盖对应字段。
-
-        Args:
-            base: 规则提取的基础意图
-            llm_intent: LLM分析出的意图信息
-
-        Returns:
-            合并后的 UserIntent 对象
-        """
         if llm_intent.get("subject"):
             base.subject = llm_intent["subject"]
         if llm_intent.get("style"):
@@ -169,48 +165,23 @@ class LLMClarifier(Clarifier):
         self,
         llm_questions: List[Dict[str, Any]]
     ) -> List[ClarificationQuestion]:
-        """
-        将LLM生成的问题转换为标准 ClarificationQuestion 对象
-
-        Args:
-            llm_questions: LLM生成的原始问题列表
-
-        Returns:
-            标准化的澄清问题列表
-        """
         questions = []
         for q in llm_questions:
             questions.append(ClarificationQuestion(
                 dimension=q.get("dimension", "general"),
                 question=q.get("question", "请提供更多信息"),
-                options=q.get("options")
+                options=q.get("options"),
+                source="llm"
             ))
         return questions
 
 
-def create_linkapi_clarifier(api_key: str, model: str = "gemini-3.1-flash-lite-preview-thinking-minimal") -> LLMClarifier:
-    """
-    工厂函数：创建基于 LinkAPI 的 LLM 澄清器
-
-    Args:
-        api_key: LinkAPI 密钥
-        model: 模型名称（默认: gemini-3.1-flash-lite-preview-thinking-minimal）
-
-    Returns:
-        配置好的 LLMClarifier 实例
-
-    Example:
-        clarifier = create_linkapi_clarifier(
-            api_key="your-api-key",
-            model="gemini-3.1-flash-lite-preview-thinking-minimal"
-        )
-    """
+def create_linkapi_clarifier(api_key: str, model: str = "gemini-3.1-flash-lite-preview-thinking-minimal", question_pool=None) -> LLMClarifier:
     from .llm_client import LinkAPILLMClient
 
-    # 创建LinkAPI专用的LLM客户端
     llm_client = LinkAPILLMClient(
         api_key=api_key,
         model=model
     )
 
-    return LLMClarifier(llm_client=llm_client)
+    return LLMClarifier(llm_client=llm_client, question_pool=question_pool)

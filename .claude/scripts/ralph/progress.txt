@@ -138,3 +138,176 @@ Started: Fri May  1 01:25:57 CST 2026
   - 429 should not be retried by fetchWithRetry - throw immediately
   - Rate limit composable should be singleton (module-level state)
 ---
+
+## [2026-05-02] - US-033
+- Implemented iterative refinement dialog backend
+- Added refinement_history field to SessionState (image_gen_agent/state.py)
+- Added refine_with_feedback method to ImageGenAgent (image_gen_agent/agent.py)
+  - Uses LLM to understand user feedback in context (original prompt + history)
+  - Falls back to simple prompt append if LLM unavailable
+  - Records each feedback and refined_prompt in history
+- Added refine method to AgentService (backend/agent_service.py)
+- Added RefineRequest, RefinementHistoryEntry, RefineResponse models (backend/models.py)
+- Added POST /api/sessions/{id}/refine endpoint (backend/main.py)
+- Backend imports verified successfully
+- Files changed:
+  - image_gen_agent/state.py (added refinement_history)
+  - image_gen_agent/agent.py (added refine_with_feedback)
+  - backend/agent_service.py (added refine method)
+  - backend/models.py (added RefineRequest, RefineResponse models)
+  - backend/main.py (added /refine endpoint)
+- **Learnings for future iterations:**
+  - LLM context includes full refinement history for multi-turn understanding
+  - Fallback strategy: simple prompt append when LLM fails
+  - SessionState.reset() must clear new fields
+---
+
+## [2026-05-02] - US-034
+- Implemented iterative refinement dialog frontend
+- Created RefinementChat.vue component (chat-like interface with messages + input)
+- Added RefinementMessage, RefineResponse types to types/index.ts
+- Added refine API call to services/api.ts
+- Added refine() and clearRefinementHistory() to useAgent composable
+- Integrated RefinementChat into ImageDisplay.vue (below action buttons)
+- Passed refinementMessages and isRefining props through ImageGeneratorView.vue
+- Typecheck passes
+- Files changed:
+  - frontend/src/types/index.ts (added RefinementMessage, RefineResponse)
+  - frontend/src/services/api.ts (added refine method)
+  - frontend/src/composables/useAgent.ts (added refine, clearRefinementHistory)
+  - frontend/src/components/molecules/RefinementChat.vue (new)
+  - frontend/src/components/molecules/ImageDisplay.vue (integrated chat)
+  - frontend/src/components/organisms/ImageGeneratorView.vue (passed props)
+- **Learnings for future iterations:**
+  - RefinementChat uses textarea with Enter-to-submit (Shift+Enter for newline)
+  - Auto-scrolls to bottom on new messages via watch on messages.length
+  - Messages array is module-level singleton (shared across component instances)
+---
+
+## [2026-05-02] - US-035
+- Implemented AI image analysis backend endpoint
+- Added AnalysisSuggestion and AnalyzeResponse models to backend/models.py
+- Added analyze method to AgentService using multimodal chat API
+- Uses POST /v1/chat/completions with image_url content type for image analysis
+- Analyzes 4 dimensions: composition, color/tone, detail, subject ratio
+- Returns structured suggestions with dimension, description, suggested_prompt
+- Added POST /api/sessions/{id}/analyze endpoint to main.py
+- Backend imports verified
+- Files changed:
+  - backend/models.py (added AnalysisSuggestion, AnalyzeResponse)
+  - backend/agent_service.py (added analyze method with multimodal LLM)
+  - backend/main.py (added /analyze endpoint)
+- **Learnings for future iterations:**
+  - Multimodal chat uses content array with image_url and text types
+  - gpt-4o model supports multimodal input via LinkAPI
+  - JSON parsing uses bracket detection for robust extraction
+  - Analysis returns max 4 suggestions
+---
+
+## [2026-05-02] - US-036
+- Implemented AI image analysis frontend
+- Created ImageAnalysis.vue component with suggestion cards (2x2 grid)
+- Each card shows dimension icon, description, suggested prompt preview
+- One-click adopt: clicking a suggestion triggers image regeneration
+- Added AnalysisSuggestion, AnalyzeResponse types to types/index.ts
+- Added analyze API call to services/api.ts
+- Added analyzeImage(), applyAnalysisSuggestion(), closeAnalysis() to useAgent
+- Added analysisSuggestions, isAnalyzing, showAnalysis state to useAgent
+- Integrated ImageAnalysis into ImageDisplay.vue (shows above RefinementChat)
+- Added "AI 分析" button with loading state to ImageDisplay actions
+- Passed all analysis props through ImageGeneratorView.vue
+- Typecheck passes
+- Files changed:
+  - frontend/src/types/index.ts (added AnalysisSuggestion, AnalyzeResponse)
+  - frontend/src/services/api.ts (added analyze method)
+  - frontend/src/composables/useAgent.ts (added analysis functions)
+  - frontend/src/components/molecules/ImageAnalysis.vue (new)
+  - frontend/src/components/molecules/ImageDisplay.vue (integrated analysis)
+  - frontend/src/components/organisms/ImageGeneratorView.vue (passed props)
+- **Learnings for future iterations:**
+  - Analysis suggestions use dimension-specific icons (构图, 色调, 细节, 主体占比)
+  - applyAnalysisSuggestion creates a new session and processes the suggested prompt
+  - showAnalysis state controls panel visibility, separate from isAnalyzing
+---
+
+## [2026-05-02] - US-037
+- Implemented inpaint backend endpoint
+- Added InpaintRequest and InpaintResponse models to backend/models.py
+- Added inpaint method to AgentService with dual strategy:
+  - Primary: SeedEdit instruction-based editing (POST /volcv/v1)
+  - Fallback: Generate new image with combined prompt
+- Added POST /api/sessions/{id}/inpaint endpoint to main.py
+- Backend imports verified
+- Files changed:
+  - backend/models.py (added InpaintRequest, InpaintResponse)
+  - backend/agent_service.py (added inpaint method)
+  - backend/main.py (added /inpaint endpoint)
+- **Learnings for future iterations:**
+  - SeedEdit endpoint uses req_key: "seed_edit" with prompt and image_url
+  - Fallback generates new image if SeedEdit unavailable
+  - Source image URL can be provided or taken from session state
+  - Timeout set to 120s for image editing operations
+---
+
+## [2026-05-02] - US-038
+- Implemented inpaint editor frontend
+- Created InpaintEditor.vue component with:
+  - Canvas-based mask drawing on the source image
+  - Brush and eraser tools with adjustable size (5-80px)
+  - Clear mask button
+  - Text input for edit description
+  - Touch support for mobile devices
+  - Loading overlay during inpainting
+- Added InpaintResponse type to types/index.ts
+- Added inpaint API call to services/api.ts
+- Added inpaint(), openInpaintEditor(), closeInpaintEditor() to useAgent
+- Integrated InpaintEditor into ImageDisplay.vue (modal overlay)
+- Added "局部重绘" icon button to ImageDisplay header actions
+- Passed all inpaint props through ImageGeneratorView.vue
+- Typecheck passes
+- Files changed:
+  - frontend/src/types/index.ts (added InpaintResponse)
+  - frontend/src/services/api.ts (added inpaint method)
+  - frontend/src/composables/useAgent.ts (added inpaint functions)
+  - frontend/src/components/molecules/InpaintEditor.vue (new)
+  - frontend/src/components/molecules/ImageDisplay.vue (integrated editor)
+  - frontend/src/components/organisms/ImageGeneratorView.vue (passed props)
+- **Learnings for future iterations:**
+  - Canvas mask uses red overlay (rgba 255,0,0,0.5) for visual feedback
+  - Mask is converted to black/white format for API (white=edit, black=keep)
+  - Touch events need preventDefault to avoid scrolling while drawing
+  - Escape key closes the editor modal
+  - InpaintEditor is a fixed overlay (z-index: 1000)
+---
+
+## [2026-05-06] - US-045
+- Verified existing implementation is complete
+- question_pool.py has QuestionPool class with all required methods
+- PoolEntry model with id, question, dimension, options, usage_count, hit_count, created_at
+- JSON file storage in backend/data/questions_pool.json
+- GET /api/question-pool, POST /api/question-pool, POST /api/question-pool/hit endpoints
+- Marked as passes: true
+---
+
+## [2026-05-06] - US-046
+- Integrated question pool into LLM clarifier flow
+- Modified clarifier_with_llm.py: _resolve_questions_with_pool() checks pool before LLM
+- Pool questions used directly with record_hit, LLM only called for uncovered dimensions
+- Auto-saves new LLM-generated questions to pool for future reuse
+- Added source field to ClarificationQuestion ("pool" or "llm")
+- Updated agent.py serialization to include source
+- Updated frontend ClarificationQuestion type with optional source field
+- Added "推荐" badge in ClarificationForm for pool-sourced questions
+- Wired question pool into agent_service.py create_session
+- Files changed:
+  - image_gen_agent/state.py (added source field)
+  - image_gen_agent/clarifier_with_llm.py (pool integration)
+  - image_gen_agent/agent.py (source in serialization)
+  - backend/agent_service.py (pass question pool to clarifier)
+  - frontend/src/types/index.ts (source field)
+  - frontend/src/components/molecules/ClarificationForm.vue (source badge)
+- **Learnings for future iterations:**
+  - Question pool is a singleton (get_question_pool()), shared across sessions
+  - Pool deduplication is by question+dimension pair
+  - hit_count tracks pool question usage, usage_count tracks total usage
+---
