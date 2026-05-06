@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, computed } from 'vue'
+import { ref, computed, watch } from 'vue'
 import Button from '../atoms/Button.vue'
 import Card from '../atoms/Card.vue'
 import Badge from '../atoms/Badge.vue'
@@ -17,10 +17,33 @@ const emit = defineEmits<{
 
 const answers = ref<Record<string, string>>({})
 const currentStep = ref(0)
+const manualInput = ref('')
 
 const allAnswered = computed(() => {
   return props.questions.every(q => answers.value[q.dimension])
 })
+
+// Reset manual input when step changes
+watch(currentStep, () => {
+  const dim = props.questions[currentStep.value]?.dimension
+  manualInput.value = answers.value[dim] && !props.questions[currentStep.value]?.options?.includes(answers.value[dim]) ? answers.value[dim] : ''
+})
+
+function onManualInput() {
+  if (manualInput.value.trim()) {
+    answers.value[currentQuestion.value.dimension] = manualInput.value.trim()
+  }
+}
+
+function handleManualSubmit() {
+  if (!manualInput.value.trim()) return
+  answers.value[currentQuestion.value.dimension] = manualInput.value.trim()
+  if (currentStep.value < props.questions.length - 1) {
+    setTimeout(() => {
+      currentStep.value++
+    }, 300)
+  }
+}
 
 const progress = computed(() => {
   const answered = props.questions.filter(q => answers.value[q.dimension]).length
@@ -101,19 +124,18 @@ function goToStep(index: number) {
                   </span>
                   <span class="option-text">{{ option }}</span>
                 </button>
+              </div>
 
-                <button
-                  v-if="!currentQuestion.options || currentQuestion.options.length === 0"
-                  type="button"
-                  class="option-btn free-input"
-                >
-                  <input
-                    v-model="answers[currentQuestion.dimension]"
-                    type="text"
-                    class="free-input-field"
-                    placeholder="请输入..."
-                  />
-                </button>
+              <div class="manual-input-section">
+                <span class="manual-input-label">或手动输入：</span>
+                <input
+                  v-model="manualInput"
+                  type="text"
+                  class="manual-input-field"
+                  :placeholder="currentQuestion.options?.length ? '自定义回答...' : '请输入...'"
+                  @input="onManualInput"
+                  @keyup.enter="handleManualSubmit"
+                />
               </div>
             </div>
           </TransitionWrapper>
@@ -353,23 +375,38 @@ function goToStep(index: number) {
   color: oklch(0.558 0.166 277);
 }
 
-.free-input {
-  padding: 0;
-  overflow: hidden;
+.manual-input-section {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-2);
+  margin-top: var(--spacing-2);
 }
 
-.free-input-field {
-  width: 100%;
-  padding: var(--spacing-4);
-  border: none;
-  background: transparent;
-  font-size: var(--typography-fontSize-base);
-  color: var(--colors-neutral-900);
+.manual-input-label {
+  font-size: var(--typography-fontSize-sm);
+  color: var(--colors-neutral-500);
+  white-space: nowrap;
+}
+
+.manual-input-field {
+  flex: 1;
+  padding: var(--spacing-2) var(--spacing-3);
+  border: 1px solid var(--colors-neutral-200);
+  border-radius: var(--borders-radius-full);
+  background: oklch(1 0 0 / 0.6);
+  font-size: var(--typography-fontSize-sm);
+  color: var(--colors-neutral-700);
   outline: none;
+  transition: all var(--animation-duration-fast);
   font-family: var(--typography-fontFamily-sans);
 }
 
-.free-input-field::placeholder {
+.manual-input-field:focus {
+  border-color: oklch(0.558 0.166 277);
+  box-shadow: 0 0 0 2px oklch(0.558 0.166 277 / 0.15);
+}
+
+.manual-input-field::placeholder {
   color: var(--colors-neutral-400);
 }
 
