@@ -439,3 +439,27 @@ Started: Fri May  1 01:25:57 CST 2026
   - replace_background calls remove_background first, then generates new image
   - 120s timeout for CV operations
 ---
+
+## [2026-05-06] - US-054
+- Added removeBackground and replaceBackground API methods
+- Added background state and functions to useAgent composable
+- Added background button (layers icon) to ImageDisplay header actions
+- Added background panel with:
+  - Original image preview
+  - Removed background preview (checkerboard pattern for transparency)
+  - Replaced background preview
+  - "一键抠图" button for one-click background removal
+  - Background description input + "替换背景" button
+  - Apply/Cancel actions
+- Checkerboard CSS pattern for transparent background visualization
+- Props and emits wired through ImageGeneratorView
+- Files changed:
+  - frontend/src/services/api.ts (added removeBackground, replaceBackground)
+  - frontend/src/composables/useAgent.ts (background state and functions)
+  - frontend/src/components/molecules/ImageDisplay.vue (background button and panel)
+  - frontend/src/components/organisms/ImageGeneratorView.vue (props/emits wiring)
+- **Learnings for future iterations:**
+  - Checkerboard pattern uses repeating CSS gradients
+  - backgroundRemovedUrl tracks removal result separately from replacement
+  - replaceBackground calls removeBackground first on backend
+---

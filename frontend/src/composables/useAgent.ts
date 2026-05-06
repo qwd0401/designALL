@@ -44,6 +44,10 @@ const upscaleResult = ref<{ url: string; originalSize: string; newSize: string }
 const isReferenceGenerating = ref(false)
 const showReferencePanel = ref(false)
 const referenceResult = ref<{ url: string; prompt: string } | null>(null)
+const isRemovingBackground = ref(false)
+const showBackgroundPanel = ref(false)
+const backgroundRemovedUrl = ref<string | null>(null)
+const backgroundReplacedUrl = ref<string | null>(null)
 const unifiedHistory = ref<HistoryEntry[]>([])
 const isLoadingHistory = ref(false)
 const operationError = ref<string | null>(null)
@@ -110,6 +114,15 @@ export interface UseAgentReturn {
   openReferencePanel: () => void
   closeReferencePanel: () => void
   applyReferenceResult: () => void
+  removeBackground: () => Promise<void>
+  replaceBackground: (description: string) => Promise<void>
+  isRemovingBackground: Ref<boolean>
+  showBackgroundPanel: Ref<boolean>
+  backgroundRemovedUrl: Ref<string | null>
+  backgroundReplacedUrl: Ref<string | null>
+  openBackgroundPanel: () => void
+  closeBackgroundPanel: () => void
+  applyBackgroundResult: () => void
   reset: () => Promise<void>
   createSession: () => Promise<void>
   selectFromHistory: (item: HistoryItem) => void
@@ -744,6 +757,98 @@ export function useAgent(): UseAgentReturn {
     }
   }
 
+  async function removeBackground() {
+    if (!state.sessionId) return
+    isRemovingBackground.value = true
+    previousImageUrl.value = state.imageUrl
+    operationError.value = null
+    trackFeatureUse('remove-background', true)
+
+    try {
+      const result = await api.removeBackground(state.sessionId)
+      if (result.action === 'complete' && result.image_url) {
+        backgroundRemovedUrl.value = result.image_url
+        lastFailedOperation.value = null
+        historyService.addItem({
+          prompt: 'Remove background',
+          imageUrl: result.image_url,
+          parameters: { background: 'removed' }
+        })
+        loadHistory()
+      } else {
+        const errMsg = result.error || 'Background removal failed'
+        operationError.value = `抠图失败：${errMsg}`
+        lastFailedOperation.value = { type: 'remove-background', params: {} }
+        trackFeatureUse('remove-background', false)
+      }
+    } catch (e) {
+      if (!handleRateLimit(e)) {
+        const errMsg = String(e)
+        operationError.value = `抠图出错：${errMsg}`
+        lastFailedOperation.value = { type: 'remove-background', params: {} }
+        trackFeatureUse('remove-background', false)
+      }
+    } finally {
+      isRemovingBackground.value = false
+    }
+  }
+
+  async function replaceBackground(description: string) {
+    if (!state.sessionId) return
+    isRemovingBackground.value = true
+    previousImageUrl.value = state.imageUrl
+    operationError.value = null
+    trackFeatureUse('replace-background', true)
+
+    try {
+      const result = await api.replaceBackground(state.sessionId, description)
+      if (result.action === 'complete' && result.image_url) {
+        backgroundReplacedUrl.value = result.image_url
+        lastFailedOperation.value = null
+        historyService.addItem({
+          prompt: `Replace background: ${description}`,
+          imageUrl: result.image_url,
+          parameters: { background: 'replaced' }
+        })
+        loadHistory()
+      } else {
+        const errMsg = result.error || 'Background replacement failed'
+        operationError.value = `背景替换失败：${errMsg}`
+        lastFailedOperation.value = { type: 'replace-background', params: { description } }
+        trackFeatureUse('replace-background', false)
+      }
+    } catch (e) {
+      if (!handleRateLimit(e)) {
+        const errMsg = String(e)
+        operationError.value = `背景替换出错：${errMsg}`
+        lastFailedOperation.value = { type: 'replace-background', params: { description } }
+        trackFeatureUse('replace-background', false)
+      }
+    } finally {
+      isRemovingBackground.value = false
+    }
+  }
+
+  function openBackgroundPanel() {
+    showBackgroundPanel.value = true
+    backgroundRemovedUrl.value = null
+    backgroundReplacedUrl.value = null
+  }
+
+  function closeBackgroundPanel() {
+    showBackgroundPanel.value = false
+    backgroundRemovedUrl.value = null
+    backgroundReplacedUrl.value = null
+  }
+
+  function applyBackgroundResult() {
+    const url = backgroundReplacedUrl.value || backgroundRemovedUrl.value
+    if (url) {
+      state.imageUrl = url
+      closeBackgroundPanel()
+    }
+  }
+
   async function loadHistory() {
     if (!state.sessionId) return
     isLoadingHistory.value = true
@@ -884,6 +989,15 @@ export function useAgent(): UseAgentReturn {
     openReferencePanel,
     closeReferencePanel,
     applyReferenceResult,
+    removeBackground,
+    replaceBackground,
+    isRemovingBackground,
+    showBackgroundPanel,
+    backgroundRemovedUrl,
+    backgroundReplacedUrl,
+    openBackgroundPanel,
+    closeBackgroundPanel,
+    applyBackgroundResult,
     reset,
     createSession,
     selectFromHistory,

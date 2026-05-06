@@ -19,7 +19,7 @@ const ImageCompare = defineAsyncComponent(() => import('../molecules/ImageCompar
 const ImageEditor = defineAsyncComponent(() => import('../molecules/ImageEditor.vue'))
 import type { HistoryItem } from '../../types'
 
-const { state, variants, showVariants, isGeneratingVariants, batchImageUrls, isBatchGenerating, previousImageUrl, remixOptions, showRemix, styleOptions, showStyleTransfer, refinementMessages, isRefining, analysisSuggestions, isAnalyzing, showAnalysis, isInpainting, showInpaintEditor, isUpscaling, showUpscalePanel, upscaleResult, isReferenceGenerating, showReferencePanel, referenceResult, unifiedHistory, isLoadingHistory, operationError, lastFailedOperation, submitInput, submitClarification, generateVariants, selectVariant, closeVariants, generateBatch, selectBatchImage, closeBatchView, generateRemix, selectRemixOption, closeRemix, openStyleTransfer, applyStyleTransfer, closeStyleTransfer, refine, analyzeImage, applyAnalysisSuggestion, closeAnalysis, inpaint, openInpaintEditor, closeInpaintEditor, upscale, openUpscalePanel, closeUpscalePanel, applyUpscaleResult, referenceGenerate, openReferencePanel, closeReferencePanel, applyReferenceResult, reset, selectFromHistory, loadHistory, restoreFromHistory, retryLastOperation, resetToStable, clearOperationError } = useAgent()
+const { state, variants, showVariants, isGeneratingVariants, batchImageUrls, isBatchGenerating, previousImageUrl, remixOptions, showRemix, styleOptions, showStyleTransfer, refinementMessages, isRefining, analysisSuggestions, isAnalyzing, showAnalysis, isInpainting, showInpaintEditor, isUpscaling, showUpscalePanel, upscaleResult, isReferenceGenerating, showReferencePanel, referenceResult, isRemovingBackground, showBackgroundPanel, backgroundRemovedUrl, backgroundReplacedUrl, unifiedHistory, isLoadingHistory, operationError, lastFailedOperation, submitInput, submitClarification, generateVariants, selectVariant, closeVariants, generateBatch, selectBatchImage, closeBatchView, generateRemix, selectRemixOption, closeRemix, openStyleTransfer, applyStyleTransfer, closeStyleTransfer, refine, analyzeImage, applyAnalysisSuggestion, closeAnalysis, inpaint, openInpaintEditor, closeInpaintEditor, upscale, openUpscalePanel, closeUpscalePanel, applyUpscaleResult, referenceGenerate, openReferencePanel, closeReferencePanel, applyReferenceResult, removeBackground, replaceBackground, openBackgroundPanel, closeBackgroundPanel, applyBackgroundResult, reset, selectFromHistory, loadHistory, restoreFromHistory, retryLastOperation, resetToStable, clearOperationError } = useAgent()
 const { isRateLimited, retryAfter } = useRateLimit()
 const { isImageGenerationAvailable, isImageEditingAvailable, isImageAnalysisAvailable, loadCapabilities } = useCapabilities()
 
@@ -211,6 +211,10 @@ const stepIcons: Record<string, string> = {
             :is-reference-generating="isReferenceGenerating"
             :show-reference-panel="showReferencePanel"
             :reference-result="referenceResult"
+            :is-removing-background="isRemovingBackground"
+            :show-background-panel="showBackgroundPanel"
+            :background-removed-url="backgroundRemovedUrl"
+            :background-replaced-url="backgroundReplacedUrl"
             :unified-history="unifiedHistory"
             :is-loading-history="isLoadingHistory"
             :show-history-panel="showUnifiedHistory"
@@ -245,6 +249,11 @@ const stepIcons: Record<string, string> = {
             @reference-generate="referenceGenerate"
             @close-reference-panel="closeReferencePanel"
             @apply-reference-result="applyReferenceResult"
+            @open-background-panel="openBackgroundPanel"
+            @remove-background="removeBackground"
+            @replace-background="replaceBackground"
+            @close-background-panel="closeBackgroundPanel"
+            @apply-background-result="applyBackgroundResult"
             @open-history="showUnifiedHistory = true; loadHistory()"
             @close-history="showUnifiedHistory = false"
             @restore-history="restoreFromHistory"

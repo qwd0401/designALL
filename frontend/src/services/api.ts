@@ -146,6 +146,22 @@ export const api = {
     return res.json()
   },
 
+  async removeBackground(sessionId: string): Promise<{ action: string; image_url?: string; error?: string }> {
+    const res = await fetchWithRetry(`${API_BASE}/api/sessions/${sessionId}/remove-background`, {
+      method: 'POST'
+    })
+    return res.json()
+  },
+
+  async replaceBackground(sessionId: string, description: string): Promise<{ action: string; image_url?: string; error?: string }> {
+    const res = await fetchWithRetry(`${API_BASE}/api/sessions/${sessionId}/replace-background`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ background_description: description })
+    })
+    return res.json()
+  },
+
   async getTemplates(): Promise<TemplatesResponse> {
     const res = await fetch(`${API_BASE}/api/templates`)
     return res.json()

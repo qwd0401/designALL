@@ -27,6 +27,10 @@ const props = defineProps<{
   isReferenceGenerating?: boolean
   showReferencePanel?: boolean
   referenceResult?: { url: string; prompt: string } | null
+  isRemovingBackground?: boolean
+  showBackgroundPanel?: boolean
+  backgroundRemovedUrl?: string | null
+  backgroundReplacedUrl?: string | null
   unifiedHistory?: HistoryEntry[]
   isLoadingHistory?: boolean
   showHistoryPanel?: boolean
@@ -61,6 +65,11 @@ const emit = defineEmits<{
   referenceGenerate: [referenceImage: string, description: string, strength: number]
   closeReferencePanel: []
   applyReferenceResult: []
+  openBackgroundPanel: []
+  removeBackground: []
+  replaceBackground: [description: string]
+  closeBackgroundPanel: []
+  applyBackgroundResult: []
   openHistory: []
   closeHistory: []
   restoreHistory: [historyId: string]
@@ -78,6 +87,7 @@ const fileInput = ref<HTMLInputElement | null>(null)
 const referencePreview = ref<string | null>(null)
 const referenceStrength = ref(0.5)
 const referenceDescription = ref('')
+const backgroundDescription = ref('')
 
 function triggerFileInput() {
   fileInput.value?.click()
@@ -277,6 +287,13 @@ async function downloadImage() {
                 <rect x="3" y="3" width="18" height="18" rx="2" ry="2" />
                 <circle cx="8.5" cy="8.5" r="1.5" />
                 <polyline points="21 15 16 10 5 21" />
+              </svg>
+            </button>
+            <button class="icon-btn" title="抠图换背景" @click="emit('openBackgroundPanel')">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M12 2L2 7l10 5 10-5-10-5z" />
+                <path d="M2 17l10 5 10-5" />
+                <path d="M2 12l10 5 10-5" />
               </svg>
             </button>
             <button class="icon-btn" title="放大查看" @click="toggleZoom">
@@ -548,6 +565,76 @@ async function downloadImage() {
             >
               {{ isReferenceGenerating ? '生成中...' : '开始生成' }}
             </Button>
+          </div>
+        </div>
+
+        <!-- Background Removal/Replacement Panel -->
+        <div v-if="showBackgroundPanel" class="background-panel">
+          <div class="background-header">
+            <h3 class="background-title">抠图换背景</h3>
+            <button class="background-close" @click="emit('closeBackgroundPanel')">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" />
+              </svg>
+            </button>
+          </div>
+
+          <div class="background-content">
+            <!-- Original image preview -->
+            <div class="background-preview-section">
+              <span class="background-label">原图</span>
+              <img :src="imageUrl" class="background-preview-img" alt="Original" />
+            </div>
+
+            <!-- Removed background preview -->
+            <div v-if="backgroundRemovedUrl" class="background-preview-section">
+              <span class="background-label">抠图结果</span>
+              <div class="background-checkerboard">
+                <img :src="backgroundRemovedUrl" class="background-preview-img" alt="Removed BG" />
+              </div>
+            </div>
+
+            <!-- Replaced background preview -->
+            <div v-if="backgroundReplacedUrl" class="background-preview-section">
+              <span class="background-label">新背景</span>
+              <img :src="backgroundReplacedUrl" class="background-preview-img" alt="New BG" />
+            </div>
+          </div>
+
+          <div class="background-actions">
+            <Button
+              v-if="!backgroundRemovedUrl"
+              variant="primary"
+              size="sm"
+              :loading="isRemovingBackground"
+              :disabled="isRemovingBackground"
+              @click="emit('removeBackground')"
+            >
+              {{ isRemovingBackground ? '处理中...' : '一键抠图' }}
+            </Button>
+
+            <div v-if="backgroundRemovedUrl && !backgroundReplacedUrl" class="background-replace-form">
+              <input
+                v-model="backgroundDescription"
+                class="background-input"
+                placeholder="描述新背景..."
+                @keyup.enter="emit('replaceBackground', backgroundDescription)"
+              />
+              <Button
+                variant="primary"
+                size="sm"
+                :disabled="!backgroundDescription.trim() || isRemovingBackground"
+                :loading="isRemovingBackground"
+                @click="emit('replaceBackground', backgroundDescription)"
+              >
+                替换背景
+              </Button>
+            </div>
+
+            <div v-if="backgroundRemovedUrl || backgroundReplacedUrl" class="background-confirm">
+              <Button variant="primary" size="sm" @click="emit('applyBackgroundResult')">使用结果</Button>
+              <Button variant="secondary" size="sm" @click="emit('closeBackgroundPanel')">取消</Button>
+            </div>
           </div>
         </div>
 
@@ -1221,6 +1308,130 @@ async function downloadImage() {
 }
 
 .reference-actions {
+  display: flex;
+  gap: var(--spacing-2);
+  justify-content: center;
+}
+
+.background-panel {
+  background: var(--colors-neutral-50);
+  border: 1px solid var(--colors-neutral-200);
+  border-radius: var(--borders-radius-lg);
+  padding: var(--spacing-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-4);
+}
+
+.background-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.background-title {
+  font-size: var(--typography-textStyles-h5-fontSize);
+  font-weight: var(--typography-textStyles-h5-fontWeight);
+  color: var(--colors-neutral-900);
+  margin: 0;
+}
+
+.background-close {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  color: var(--colors-neutral-500);
+  border-radius: 50%;
+  transition: all var(--animation-duration-fast);
+}
+
+.background-close:hover {
+  background: var(--colors-neutral-100);
+  color: var(--colors-neutral-700);
+}
+
+.background-close svg {
+  width: 16px;
+  height: 16px;
+}
+
+.background-content {
+  display: flex;
+  gap: var(--spacing-3);
+  flex-wrap: wrap;
+}
+
+.background-preview-section {
+  flex: 1;
+  min-width: 120px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-2);
+}
+
+.background-label {
+  font-size: var(--typography-fontSize-xs);
+  font-weight: 600;
+  color: var(--colors-neutral-600);
+}
+
+.background-preview-img {
+  width: 100%;
+  max-height: 150px;
+  object-fit: contain;
+  border-radius: var(--borders-radius-sm);
+  border: 1px solid var(--colors-neutral-200);
+}
+
+.background-checkerboard {
+  background-image:
+    linear-gradient(45deg, #ccc 25%, transparent 25%),
+    linear-gradient(-45deg, #ccc 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, #ccc 75%),
+    linear-gradient(-45deg, transparent 75%, #ccc 75%);
+  background-size: 16px 16px;
+  background-position: 0 0, 0 8px, 8px -8px, -8px 0px;
+  border-radius: var(--borders-radius-sm);
+}
+
+.background-actions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-3);
+}
+
+.background-replace-form {
+  display: flex;
+  gap: var(--spacing-2);
+}
+
+.background-input {
+  flex: 1;
+  padding: var(--spacing-2) var(--spacing-3);
+  border: 1px solid var(--colors-neutral-200);
+  border-radius: var(--borders-radius-md);
+  font-size: var(--typography-fontSize-sm);
+  color: var(--colors-neutral-700);
+  outline: none;
+  transition: all var(--animation-duration-fast);
+  font-family: var(--typography-fontFamily-sans);
+}
+
+.background-input:focus {
+  border-color: oklch(0.558 0.166 277);
+  box-shadow: 0 0 0 2px oklch(0.558 0.166 277 / 0.15);
+}
+
+.background-input::placeholder {
+  color: var(--colors-neutral-400);
+}
+
+.background-confirm {
   display: flex;
   gap: var(--spacing-2);
   justify-content: center;
