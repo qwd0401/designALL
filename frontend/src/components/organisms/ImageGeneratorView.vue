@@ -19,7 +19,7 @@ const ImageCompare = defineAsyncComponent(() => import('../molecules/ImageCompar
 const ImageEditor = defineAsyncComponent(() => import('../molecules/ImageEditor.vue'))
 import type { HistoryItem } from '../../types'
 
-const { state, variants, showVariants, isGeneratingVariants, batchImageUrls, isBatchGenerating, previousImageUrl, remixOptions, showRemix, styleOptions, showStyleTransfer, refinementMessages, isRefining, analysisSuggestions, isAnalyzing, showAnalysis, isInpainting, showInpaintEditor, isUpscaling, showUpscalePanel, upscaleResult, isReferenceGenerating, showReferencePanel, referenceResult, isRemovingBackground, showBackgroundPanel, backgroundRemovedUrl, backgroundReplacedUrl, unifiedHistory, isLoadingHistory, operationError, lastFailedOperation, submitInput, submitClarification, generateVariants, selectVariant, closeVariants, generateBatch, selectBatchImage, closeBatchView, generateRemix, selectRemixOption, closeRemix, openStyleTransfer, applyStyleTransfer, closeStyleTransfer, refine, analyzeImage, applyAnalysisSuggestion, closeAnalysis, inpaint, openInpaintEditor, closeInpaintEditor, upscale, openUpscalePanel, closeUpscalePanel, applyUpscaleResult, referenceGenerate, openReferencePanel, closeReferencePanel, applyReferenceResult, removeBackground, replaceBackground, openBackgroundPanel, closeBackgroundPanel, applyBackgroundResult, reset, selectFromHistory, loadHistory, restoreFromHistory, retryLastOperation, resetToStable, clearOperationError } = useAgent()
+const { state, variants, showVariants, isGeneratingVariants, batchImageUrls, isBatchGenerating, previousImageUrl, remixOptions, showRemix, styleOptions, showStyleTransfer, refinementMessages, isRefining, analysisSuggestions, isAnalyzing, showAnalysis, isInpainting, showInpaintEditor, isUpscaling, showUpscalePanel, upscaleResult, isReferenceGenerating, showReferencePanel, referenceResult, isRemovingBackground, showBackgroundPanel, backgroundRemovedUrl, backgroundReplacedUrl, unifiedHistory, isLoadingHistory, operationError, lastFailedOperation, submitInput, submitClarification, retryClarification, generateVariants, selectVariant, closeVariants, generateBatch, selectBatchImage, closeBatchView, generateRemix, selectRemixOption, closeRemix, openStyleTransfer, applyStyleTransfer, closeStyleTransfer, refine, analyzeImage, applyAnalysisSuggestion, closeAnalysis, inpaint, openInpaintEditor, closeInpaintEditor, upscale, openUpscalePanel, closeUpscalePanel, applyUpscaleResult, referenceGenerate, openReferencePanel, closeReferencePanel, applyReferenceResult, removeBackground, replaceBackground, openBackgroundPanel, closeBackgroundPanel, applyBackgroundResult, reset, selectFromHistory, loadHistory, restoreFromHistory, retryLastOperation, resetToStable, clearOperationError } = useAgent()
 const { isRateLimited, retryAfter } = useRateLimit()
 const { isImageGenerationAvailable, isImageEditingAvailable, isImageAnalysisAvailable, loadCapabilities } = useCapabilities()
 
@@ -181,6 +181,7 @@ const stepIcons: Record<string, string> = {
             :questions="state.questions"
             :is-loading="state.isLoading"
             @submit="submitClarification"
+            @retry="retryClarification"
           />
 
           <GeneratingView v-else-if="state.flowState === 'GENERATING'" />

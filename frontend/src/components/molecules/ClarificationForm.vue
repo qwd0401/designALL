@@ -13,6 +13,7 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   submit: [answers: Record<string, string>]
+  retry: []
 }>()
 
 const answers = ref<Record<string, string>>({})
@@ -158,6 +159,22 @@ function goToStep(index: number) {
         </div>
 
         <div class="form-actions">
+          <Button
+            type="button"
+            variant="secondary"
+            size="md"
+            :disabled="isLoading"
+            class="retry-btn"
+            @click="emit('retry')"
+          >
+            <span class="btn-content">
+              <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <polyline points="23 4 23 10 17 10" />
+                <path d="M20.49 15a9 9 0 11-2.12-9.36L23 10" />
+              </svg>
+              重新尝试
+            </span>
+          </Button>
           <Button
             type="submit"
             size="lg"
@@ -447,7 +464,12 @@ function goToStep(index: number) {
 .form-actions {
   display: flex;
   justify-content: center;
+  gap: var(--spacing-3);
   padding-top: var(--spacing-4);
+}
+
+.retry-btn {
+  min-width: 120px;
 }
 
 .submit-btn {

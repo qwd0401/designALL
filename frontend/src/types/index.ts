@@ -16,6 +16,7 @@ export interface AgentState {
   error: string | null
   isLoading: boolean
   showHistory: boolean
+  originalInput: string
 }
 
 export interface SessionResponse {

@@ -16,7 +16,8 @@ const initialState: AgentState = {
   imageUrl: null,
   error: null,
   isLoading: false,
-  showHistory: false as boolean
+  showHistory: false as boolean,
+  originalInput: ''
 }
 
 const variants = ref<VariantImage[]>([])
@@ -80,6 +81,7 @@ export interface UseAgentReturn {
   lastFailedOperation: Ref<{ type: string; params: any } | null>
   submitInput: (text: string, negativePrompt?: string) => Promise<void>
   submitClarification: (answers: Record<string, string>) => Promise<void>
+  retryClarification: () => Promise<void>
   generateVariants: () => Promise<void>
   selectVariant: (variant: VariantImage) => void
   closeVariants: () => void
@@ -187,6 +189,7 @@ export function useAgent(): UseAgentReturn {
       await createSession()
     }
     state.isLoading = true
+    state.originalInput = text
     const { getEffectivePrompt } = useSettings()
     const effectiveText = getEffectivePrompt(text)
     const startTime = Date.now()
@@ -227,6 +230,15 @@ export function useAgent(): UseAgentReturn {
     } finally {
       state.isLoading = false
     }
+  }
+
+  async function retryClarification() {
+    if (!state.originalInput) return
+    // Reset to INIT and re-submit
+    state.flowState = 'INIT'
+    state.questions = []
+    state.error = null
+    await submitInput(state.originalInput)
   }
 
   async function submitClarification(answers: Record<string, string>) {
@@ -955,6 +967,7 @@ export function useAgent(): UseAgentReturn {
     showInpaintEditor,
     submitInput,
     submitClarification,
+    retryClarification,
     generateVariants,
     selectVariant,
     closeVariants,
