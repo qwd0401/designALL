@@ -311,3 +311,17 @@ Started: Fri May  1 01:25:57 CST 2026
   - Pool deduplication is by question+dimension pair
   - hit_count tracks pool question usage, usage_count tracks total usage
 ---
+
+## [2026-05-06] - US-047
+- Added get_random(count, dimension) method to QuestionPool
+- Weighted random selection: higher usage_count = higher probability
+- Deduplicates results from random.choices
+- Added GET /api/question-pool/random?count=5&dimension=xxx endpoint
+- Returns empty list when pool is empty (no error)
+- Files changed:
+  - backend/question_pool.py (added get_random with weighted random)
+  - backend/main.py (added /api/question-pool/random endpoint)
+- **Learnings for future iterations:**
+  - random.choices with weights for weighted random selection
+  - usage_count + 1 as weight ensures all entries have non-zero probability
+---

@@ -159,7 +159,7 @@
         "Typecheck passes"
       ],
       "priority": 9,
-      "passes": false,
+      "passes": true,
       "notes": "依赖 US-045，为前端空输入推荐提供数据"
     },
     {

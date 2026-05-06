@@ -1,7 +1,8 @@
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
-from .models import ProcessInputRequest, ClarifyRequest, ModifyRequest, SessionResponse, VariantsResponse, VariantImage, BatchGenerateResponse, RemixResponse, RemixStyleOption, StyleTransferRequest, StyleTransferResponse
+from .models import ProcessInputRequest, ClarifyRequest, ModifyRequest, SessionResponse, VariantsResponse, VariantImage, BatchGenerateResponse, RemixResponse, RemixStyleOption, StyleTransferRequest, StyleTransferResponse, RefineRequest, RefineResponse, AnalyzeResponse, InpaintRequest, InpaintResponse, HistoryEntry, HistoryListResponse, HistoryRestoreResponse, HistoryActionType, CapabilitiesResponse, CapabilityInfo, CapabilityStatus
 from .agent_service import AgentService
+from .question_pool import get_question_pool, PoolEntry
 from .config import LINK_API_KEY
 from .rate_limiter import RateLimitMiddleware
 from pydantic import BaseModel
@@ -307,6 +308,45 @@ Rules:
         raise HTTPException(status_code=500, detail=str(e))
 
 
+@app.post("/api/sessions/{session_id}/inpaint", response_model=InpaintResponse)
+async def inpaint_image(session_id: str, request: InpaintRequest):
+    """Inpaint/edit a region of the generated image using AI."""
+    try:
+        result = agent_service.inpaint(session_id, request.mask_data, request.edit_prompt, request.image_url)
+        return result
+    except ValueError as e:
+        raise HTTPException(status_code=404, detail=str(e))
+    except Exception as e:
+        print(f"Error in inpaint: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@app.post("/api/sessions/{session_id}/analyze", response_model=AnalyzeResponse)
+async def analyze_image(session_id: str):
+    """Analyze generated image with AI and return optimization suggestions."""
+    try:
+        result = agent_service.analyze(session_id)
+        return result
+    except ValueError as e:
+        raise HTTPException(status_code=404, detail=str(e))
+    except Exception as e:
+        print(f"Error in analyze: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@app.post("/api/sessions/{session_id}/refine", response_model=RefineResponse)
+async def refine_image(session_id: str, request: RefineRequest):
+    """Iteratively refine a generated image based on user feedback."""
+    try:
+        result = agent_service.refine(session_id, request.feedback)
+        return result
+    except ValueError as e:
+        raise HTTPException(status_code=404, detail=str(e))
+    except Exception as e:
+        print(f"Error in refine: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+
 @app.get("/api/styles")
 async def get_styles():
     """Return predefined style options for style transfer."""
@@ -326,6 +366,80 @@ async def get_styles():
             {"id": "noir", "name": "黑色风格", "description": "黑白电影 noir 风格"},
         ]
     }
+
+
+@app.get("/api/capabilities", response_model=CapabilitiesResponse)
+async def get_capabilities():
+    """Check availability of external AI capabilities."""
+    from .config import LINK_API_KEY
+
+    # Image generation: check if API key is configured
+    if LINK_API_KEY:
+        gen_status = CapabilityStatus.AVAILABLE
+        gen_msg = "图片生成服务可用"
+    else:
+        gen_status = CapabilityStatus.UNAVAILABLE
+        gen_msg = "图片生成 API Key 未配置"
+
+    # Image editing (SeedEdit): check if API key is configured
+    if LINK_API_KEY:
+        edit_status = CapabilityStatus.AVAILABLE
+        edit_msg = "图片编辑服务可用"
+    else:
+        edit_status = CapabilityStatus.UNAVAILABLE
+        edit_msg = "图片编辑 API Key 未配置"
+
+    # Image analysis (multimodal): check if API key is configured
+    if LINK_API_KEY:
+        analysis_status = CapabilityStatus.AVAILABLE
+        analysis_msg = "图片分析服务可用"
+    else:
+        analysis_status = CapabilityStatus.UNAVAILABLE
+        analysis_msg = "图片分析 API Key 未配置"
+
+    return CapabilitiesResponse(
+        image_generation=CapabilityInfo(status=gen_status, message=gen_msg),
+        image_editing=CapabilityInfo(status=edit_status, message=edit_msg),
+        image_analysis=CapabilityInfo(status=analysis_status, message=analysis_msg)
+    )
+
+
+@app.get("/api/sessions/{session_id}/history", response_model=HistoryListResponse)
+async def get_history(session_id: str):
+    """Get the unified history for a session."""
+    try:
+        agent = agent_service.session_manager.get(session_id)
+        history_data = agent.session.history
+        entries = [HistoryEntry(**h) for h in history_data]
+        return HistoryListResponse(history=entries)
+    except ValueError as e:
+        raise HTTPException(status_code=404, detail=str(e))
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@app.post("/api/sessions/{session_id}/history/{history_id}/restore", response_model=HistoryRestoreResponse)
+async def restore_history(session_id: str, history_id: str):
+    """Restore a historical version as the current image."""
+    try:
+        result = agent_service.restore_history(session_id, history_id)
+        return result
+    except ValueError as e:
+        raise HTTPException(status_code=404, detail=str(e))
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@app.post("/api/sessions/{session_id}/reset-stable", response_model=HistoryRestoreResponse)
+async def reset_to_last_stable(session_id: str):
+    """Reset to the last stable (successful) image version."""
+    try:
+        result = agent_service.reset_to_last_stable(session_id)
+        return result
+    except ValueError as e:
+        raise HTTPException(status_code=404, detail=str(e))
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
 
 
 @app.delete("/api/sessions/{session_id}")
@@ -457,6 +571,50 @@ async def get_templates():
         return TemplatesResponse(templates=templates)
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Failed to load templates: {str(e)}")
+
+
+class QuestionPoolListResponse(BaseModel):
+    entries: List[PoolEntry]
+
+
+@app.get("/api/question-pool", response_model=QuestionPoolListResponse)
+async def get_question_pool_entries(dimension: str = None):
+    """Get question pool entries, optionally filtered by dimension."""
+    pool = get_question_pool()
+    if dimension:
+        entries = pool.get_by_dimension(dimension)
+    else:
+        entries = pool.get_all()
+    return QuestionPoolListResponse(entries=entries)
+
+
+@app.post("/api/question-pool", response_model=PoolEntry)
+async def add_question_pool_entry(entry: PoolEntry):
+    """Add a new entry to the question pool."""
+    pool = get_question_pool()
+    return pool.add_entry(entry)
+
+
+class QuestionPoolHitRequest(BaseModel):
+    entry_id: str
+
+
+@app.post("/api/question-pool/hit")
+async def record_question_pool_hit(request: QuestionPoolHitRequest):
+    """Record a hit on a question pool entry."""
+    pool = get_question_pool()
+    success = pool.record_hit(request.entry_id)
+    if not success:
+        raise HTTPException(status_code=404, detail="Entry not found")
+    return {"status": "success"}
+
+
+@app.get("/api/question-pool/random", response_model=QuestionPoolListResponse)
+async def get_random_question_pool_entries(count: int = 5, dimension: str = None):
+    """Get random question pool entries, weighted by usage."""
+    pool = get_question_pool()
+    entries = pool.get_random(count=count, dimension=dimension)
+    return QuestionPoolListResponse(entries=entries)
 
 
 if __name__ == "__main__":
