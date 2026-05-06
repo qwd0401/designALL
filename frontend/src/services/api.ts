@@ -1,4 +1,4 @@
-import type { SessionResponse, TemplatesResponse, VariantsResponse, BatchGenerateResponse, EnhancePromptResponse, RemixResponse, StyleTransferResponse, StyleOption } from '../types'
+import type { SessionResponse, TemplatesResponse, VariantsResponse, BatchGenerateResponse, EnhancePromptResponse, RemixResponse, StyleTransferResponse, StyleOption, RefineResponse, AnalyzeResponse, InpaintResponse, HistoryListResponse, HistoryRestoreResponse } from '../types'
 import { RateLimitError } from '../types'
 import { useAnalytics } from './analytics'
 
@@ -121,6 +121,13 @@ export const api = {
     return res.json()
   },
 
+  async getRandomPoolQuestions(count: number = 5, dimension?: string): Promise<{ entries: Array<{ question: string; dimension: string; options?: string[] }> }> {
+    const params = new URLSearchParams({ count: String(count) })
+    if (dimension) params.set('dimension', dimension)
+    const res = await fetch(`${API_BASE}/api/question-pool/random?${params}`)
+    return res.json()
+  },
+
   async getTemplates(): Promise<TemplatesResponse> {
     const res = await fetch(`${API_BASE}/api/templates`)
     return res.json()
@@ -165,6 +172,54 @@ export const api = {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ style })
+    })
+    return res.json()
+  },
+
+  async refine(sessionId: string, feedback: string): Promise<RefineResponse> {
+    const start = Date.now()
+    const res = await fetchWithRetry(`${API_BASE}/api/sessions/${sessionId}/refine`, {
+      method: 'POST',
+      body: JSON.stringify({ feedback })
+    })
+    trackApiCall('refine', res.ok, Date.now() - start)
+    return res.json()
+  },
+
+  async analyze(sessionId: string): Promise<AnalyzeResponse> {
+    const start = Date.now()
+    const res = await fetchWithRetry(`${API_BASE}/api/sessions/${sessionId}/analyze`, {
+      method: 'POST'
+    })
+    trackApiCall('analyze', res.ok, Date.now() - start)
+    return res.json()
+  },
+
+  async inpaint(sessionId: string, maskData: string, editPrompt: string, imageUrl?: string): Promise<InpaintResponse> {
+    const start = Date.now()
+    const res = await fetchWithRetry(`${API_BASE}/api/sessions/${sessionId}/inpaint`, {
+      method: 'POST',
+      body: JSON.stringify({ mask_data: maskData, edit_prompt: editPrompt, image_url: imageUrl })
+    })
+    trackApiCall('inpaint', res.ok, Date.now() - start)
+    return res.json()
+  },
+
+  async getHistory(sessionId: string): Promise<HistoryListResponse> {
+    const res = await fetch(`${API_BASE}/api/sessions/${sessionId}/history`)
+    return res.json()
+  },
+
+  async restoreHistory(sessionId: string, historyId: string): Promise<HistoryRestoreResponse> {
+    const res = await fetch(`${API_BASE}/api/sessions/${sessionId}/history/${historyId}/restore`, {
+      method: 'POST'
+    })
+    return res.json()
+  },
+
+  async resetToStable(sessionId: string): Promise<HistoryRestoreResponse> {
+    const res = await fetch(`${API_BASE}/api/sessions/${sessionId}/reset-stable`, {
+      method: 'POST'
     })
     return res.json()
   }

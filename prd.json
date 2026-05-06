@@ -177,7 +177,7 @@
         "Verify in browser using dev-browser skill"
       ],
       "priority": 10,
-      "passes": false,
+      "passes": true,
       "notes": "依赖 US-047，提升首次使用体验和池子价值感知"
     },
     {

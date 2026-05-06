@@ -33,6 +33,46 @@ const suggestionsLoading = ref(false)
 const enhanceLoading = ref(false)
 const enhancedSuggestions = ref<string[]>([])
 
+interface PoolSuggestion {
+  question: string
+  dimension: string
+  options?: string[]
+}
+
+const poolSuggestions = ref<PoolSuggestion[]>([])
+const poolLoading = ref(false)
+
+const dimensionLabels: Record<string, string> = {
+  subject: '主体',
+  style: '风格',
+  mood: '氛围',
+  atmosphere: '氛围',
+  composition: '构图',
+  detail: '细节',
+  details: '细节',
+  general: '通用'
+}
+
+async function fetchPoolSuggestions() {
+  if (poolSuggestions.value.length > 0) return
+  poolLoading.value = true
+  try {
+    const result = await api.getRandomPoolQuestions(5)
+    if (result.entries?.length) poolSuggestions.value = result.entries
+  } catch {
+    // Silent fail - pool may be empty
+  } finally {
+    poolLoading.value = false
+  }
+}
+
+function usePoolSuggestion(suggestion: PoolSuggestion) {
+  input.value = suggestion.question
+}
+
+// Fetch pool suggestions on mount
+fetchPoolSuggestions()
+
 async function fetchSuggestions() {
   suggestionsLoading.value = true
   try {
@@ -189,6 +229,30 @@ async function handleEnhance() {
               @click="input = suggestion"
             >
               {{ suggestion.length > 20 ? suggestion.slice(0, 20) + '...' : suggestion }}
+            </button>
+          </div>
+        </div>
+
+        <div v-if="poolSuggestions.length > 0 && !input.trim()" class="pool-suggestions">
+          <div class="pool-header">
+            <span class="pool-label">推荐灵感：</span>
+            <button type="button" class="refresh-btn" :disabled="poolLoading" @click="poolSuggestions = []; fetchPoolSuggestions()" title="换一批">
+              <svg :class="{ spinning: poolLoading }" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <polyline points="23 4 23 10 17 10"/>
+                <path d="M20.49 15a9 9 0 11-2.12-9.36L23 10"/>
+              </svg>
+            </button>
+          </div>
+          <div class="pool-tags">
+            <button
+              v-for="(suggestion, index) in poolSuggestions"
+              :key="index"
+              type="button"
+              class="pool-tag"
+              @click="usePoolSuggestion(suggestion)"
+            >
+              <span class="pool-tag-dimension">{{ dimensionLabels[suggestion.dimension] || suggestion.dimension }}</span>
+              <span class="pool-tag-text">{{ suggestion.question.length > 20 ? suggestion.question.slice(0, 20) + '...' : suggestion.question }}</span>
             </button>
           </div>
         </div>
@@ -405,6 +469,68 @@ async function handleEnhance() {
 
 .example-tag:active {
   transform: scale(0.97);
+}
+
+.pool-suggestions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-3);
+}
+
+.pool-header {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-2);
+}
+
+.pool-label {
+  font-size: var(--typography-fontSize-sm);
+  font-weight: 500;
+  color: var(--colors-neutral-600);
+}
+
+.pool-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--spacing-2);
+}
+
+.pool-tag {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-2);
+  padding: var(--spacing-2) var(--spacing-3);
+  border: 1px solid oklch(0.558 0.166 277 / 0.25);
+  border-radius: var(--borders-radius-full);
+  background: oklch(0.558 0.166 277 / 0.05);
+  cursor: pointer;
+  transition: all var(--animation-duration-fast) var(--animation-easing-smooth);
+  font-family: var(--typography-fontFamily-sans);
+}
+
+.pool-tag:hover {
+  border-color: oklch(0.558 0.166 277);
+  background: oklch(0.558 0.166 277 / 0.1);
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px oklch(0.558 0.166 277 / 0.15);
+}
+
+.pool-tag:active {
+  transform: scale(0.97);
+}
+
+.pool-tag-dimension {
+  font-size: var(--typography-fontSize-xs);
+  font-weight: 600;
+  color: oklch(0.558 0.166 277);
+  background: oklch(0.558 0.166 277 / 0.1);
+  padding: 1px 6px;
+  border-radius: var(--borders-radius-sm);
+}
+
+.pool-tag-text {
+  font-size: var(--typography-fontSize-sm);
+  color: var(--colors-neutral-600);
 }
 
 .form-actions {

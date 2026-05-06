@@ -325,3 +325,20 @@ Started: Fri May  1 01:25:57 CST 2026
   - random.choices with weights for weighted random selection
   - usage_count + 1 as weight ensures all entries have non-zero probability
 ---
+
+## [2026-05-06] - US-048
+- Added getRandomPoolQuestions API method to frontend api.ts
+- Updated TextInputForm to fetch pool suggestions on mount
+- Pool suggestions displayed when input is empty, hidden when typing
+- Each suggestion shows dimension label (主体/风格/氛围/构图/细节) and question text
+- Click a suggestion to auto-fill the input field
+- Refresh button to load new random suggestions
+- Graceful fallback: pool may be empty, no error shown
+- Files changed:
+  - frontend/src/services/api.ts (added getRandomPoolQuestions)
+  - frontend/src/components/molecules/TextInputForm.vue (pool suggestions UI)
+- **Learnings for future iterations:**
+  - Pool suggestions only shown when input is empty to avoid distraction
+  - dimensionLabels map normalizes dimension names to Chinese labels
+  - Silent fail on pool fetch - pool starts empty and populates over time
+---
