@@ -1,6 +1,6 @@
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
-from .models import ProcessInputRequest, ClarifyRequest, ModifyRequest, SessionResponse, VariantsResponse, VariantImage, BatchGenerateResponse, RemixResponse, RemixStyleOption, StyleTransferRequest, StyleTransferResponse, RefineRequest, RefineResponse, AnalyzeResponse, InpaintRequest, InpaintResponse, HistoryEntry, HistoryListResponse, HistoryRestoreResponse, HistoryActionType, CapabilitiesResponse, CapabilityInfo, CapabilityStatus, UpscaleRequest, UpscaleResponse, ReferenceGenerateRequest, ReferenceGenerateResponse
+from .models import ProcessInputRequest, ClarifyRequest, ModifyRequest, SessionResponse, VariantsResponse, VariantImage, BatchGenerateResponse, RemixResponse, RemixStyleOption, StyleTransferRequest, StyleTransferResponse, RefineRequest, RefineResponse, AnalyzeResponse, InpaintRequest, InpaintResponse, HistoryEntry, HistoryListResponse, HistoryRestoreResponse, HistoryActionType, CapabilitiesResponse, CapabilityInfo, CapabilityStatus, UpscaleRequest, UpscaleResponse, ReferenceGenerateRequest, ReferenceGenerateResponse, RemoveBackgroundResponse, ReplaceBackgroundRequest, ReplaceBackgroundResponse
 from .agent_service import AgentService
 from .question_pool import get_question_pool, PoolEntry
 from .config import LINK_API_KEY
@@ -367,6 +367,40 @@ async def reference_generate(session_id: str, request: ReferenceGenerateRequest)
         raise HTTPException(status_code=404, detail=str(e))
     except Exception as e:
         print(f"Error in reference-generate: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@app.post("/api/sessions/{session_id}/remove-background", response_model=RemoveBackgroundResponse)
+async def remove_background(session_id: str):
+    """Remove background from generated image."""
+    try:
+        result = agent_service.remove_background(session_id)
+        if result.action == "error":
+            raise HTTPException(status_code=400, detail=result.error)
+        return result
+    except HTTPException:
+        raise
+    except ValueError as e:
+        raise HTTPException(status_code=404, detail=str(e))
+    except Exception as e:
+        print(f"Error in remove-background: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@app.post("/api/sessions/{session_id}/replace-background", response_model=ReplaceBackgroundResponse)
+async def replace_background(session_id: str, request: ReplaceBackgroundRequest):
+    """Replace background with AI-generated new background."""
+    try:
+        result = agent_service.replace_background(session_id, request.background_description)
+        if result.action == "error":
+            raise HTTPException(status_code=400, detail=result.error)
+        return result
+    except HTTPException:
+        raise
+    except ValueError as e:
+        raise HTTPException(status_code=404, detail=str(e))
+    except Exception as e:
+        print(f"Error in replace-background: {e}")
         raise HTTPException(status_code=500, detail=str(e))
 
 

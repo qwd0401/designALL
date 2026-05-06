@@ -266,7 +266,7 @@
         "Typecheck passes"
       ],
       "priority": 15,
-      "passes": false,
+      "passes": true,
       "notes": "PRD 3.19 智能抠图与背景替换"
     },
     {

@@ -4,7 +4,7 @@ from image_gen_agent.linkapi_image_client import LinkAPIImageClient
 from image_gen_agent.clarifier_with_llm import create_linkapi_clarifier
 from image_gen_agent.llm_client import LinkAPILLMClient, LLMMessage
 from .session_manager import SessionManager
-from .models import SessionResponse, AgentStateEnum, ClarificationQuestion, RefineResponse, RefinementHistoryEntry, AnalyzeResponse, AnalysisSuggestion, InpaintResponse, HistoryEntry, HistoryRestoreResponse, HistoryActionType, UpscaleResponse, ReferenceGenerateResponse
+from .models import SessionResponse, AgentStateEnum, ClarificationQuestion, RefineResponse, RefinementHistoryEntry, AnalyzeResponse, AnalysisSuggestion, InpaintResponse, HistoryEntry, HistoryRestoreResponse, HistoryActionType, UpscaleResponse, ReferenceGenerateResponse, RemoveBackgroundResponse, ReplaceBackgroundResponse
 from datetime import datetime
 import uuid
 from .config import LINK_API_KEY, CLARIFIER_MODEL, IMAGE_MODEL, MAX_RETRIES
@@ -504,6 +504,92 @@ Only return the JSON array, nothing else."""
         except Exception as e:
             print(f"Error in reference_generate: {e}")
             return ReferenceGenerateResponse(action="error", error=str(e))
+
+    def remove_background(self, session_id: str) -> RemoveBackgroundResponse:
+        agent = self.session_manager.get(session_id)
+        image_url = agent.session.generated_image_url
+        if not image_url:
+            return RemoveBackgroundResponse(action="error", error="No generated image")
+
+        try:
+            headers = {
+                "Authorization": f"Bearer {LINK_API_KEY}",
+                "Content-Type": "application/json"
+            }
+
+            payload = {
+                "req_key": "segmentation",
+                "image_url": image_url
+            }
+
+            response = requests.post(
+                "https://api.linkapi.org/volcv/v1?Action=CVProcess&Version=2022-08-31",
+                headers=headers,
+                json=payload,
+                timeout=120
+            )
+
+            if response.status_code == 200:
+                data = response.json()
+                result_url = data.get("image_url") or data.get("data", [{}])[0].get("url")
+                if result_url:
+                    self._record_history(
+                        session_id=session_id,
+                        action_type=HistoryActionType.INPAINT,
+                        source_image_url=image_url,
+                        result_image_url=result_url,
+                        user_instruction="Remove background",
+                        status="success"
+                    )
+                    return RemoveBackgroundResponse(action="complete", image_url=result_url)
+
+            return RemoveBackgroundResponse(action="error", error="Background removal service unavailable")
+
+        except Exception as e:
+            print(f"Error in remove_background: {e}")
+            return RemoveBackgroundResponse(action="error", error=str(e))
+
+    def replace_background(self, session_id: str, description: str) -> ReplaceBackgroundResponse:
+        agent = self.session_manager.get(session_id)
+        image_url = agent.session.generated_image_url
+        if not image_url:
+            return ReplaceBackgroundResponse(action="error", error="No generated image")
+        if not description:
+            return ReplaceBackgroundResponse(action="error", error="Background description is required")
+
+        try:
+            # First remove background
+            remove_result = self.remove_background(session_id)
+            if remove_result.action != "complete":
+                return ReplaceBackgroundResponse(action="error", error="Failed to remove background first")
+
+            # Generate new background
+            from image_gen_agent.prompt_builder import PromptBuilder
+            prompt_builder = PromptBuilder()
+            base_prompt = prompt_builder.build(agent.session.intent) if agent.session.intent.original_input else ""
+            bg_prompt = f"主体在透明背景上，新背景：{description}"
+            if base_prompt:
+                bg_prompt = f"{base_prompt}, {bg_prompt}"
+
+            api_client = LinkAPIImageClient(api_key=LINK_API_KEY, model=IMAGE_MODEL)
+            gen_response = api_client.generate(prompt=bg_prompt, width=1024, height=1024)
+
+            if gen_response.is_success and gen_response.image_url:
+                self._record_history(
+                    session_id=session_id,
+                    action_type=HistoryActionType.INPAINT,
+                    source_image_url=image_url,
+                    result_image_url=gen_response.image_url,
+                    user_instruction=f"Replace background: {description}",
+                    status="success"
+                )
+                return ReplaceBackgroundResponse(action="complete", image_url=gen_response.image_url)
+
+            return ReplaceBackgroundResponse(action="error", error="Background generation failed")
+
+        except Exception as e:
+            print(f"Error in replace_background: {e}")
+            return ReplaceBackgroundResponse(action="error", error=str(e))
 
     def _format_response(self, session_id: str, result: Dict, state) -> SessionResponse:
         questions = None

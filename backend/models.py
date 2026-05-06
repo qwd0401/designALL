@@ -197,3 +197,19 @@ class ReferenceGenerateResponse(BaseModel):
     generated_image_url: Optional[str] = None
     used_prompt: Optional[str] = None
     error: Optional[str] = None
+
+
+class RemoveBackgroundResponse(BaseModel):
+    action: str
+    image_url: Optional[str] = None
+    error: Optional[str] = None
+
+
+class ReplaceBackgroundRequest(BaseModel):
+    background_description: str
+
+
+class ReplaceBackgroundResponse(BaseModel):
+    action: str
+    image_url: Optional[str] = None
+    error: Optional[str] = None

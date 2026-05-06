@@ -422,3 +422,20 @@ Started: Fri May  1 01:25:57 CST 2026
   - Drag-and-drop uses @drop.prevent and @dragover.prevent
   - referenceStrength slider with step 0.1 for fine control
 ---
+
+## [2026-05-06] - US-053
+- Added RemoveBackgroundResponse, ReplaceBackgroundRequest, ReplaceBackgroundResponse models
+- Added remove_background method using LinkAPI segmentation service
+- Added replace_background method: removes background then generates new one
+- Added POST /api/sessions/{id}/remove-background endpoint
+- Added POST /api/sessions/{id}/replace-background endpoint
+- Both operations recorded to session history
+- Files changed:
+  - backend/models.py (added background removal/replacement models)
+  - backend/agent_service.py (added remove_background, replace_background methods)
+  - backend/main.py (added /remove-background, /replace-background endpoints)
+- **Learnings for future iterations:**
+  - Background removal uses CVProcess segmentation req_key
+  - replace_background calls remove_background first, then generates new image
+  - 120s timeout for CV operations
+---
