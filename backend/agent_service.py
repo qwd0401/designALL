@@ -4,7 +4,7 @@ from image_gen_agent.linkapi_image_client import LinkAPIImageClient
 from image_gen_agent.clarifier_with_llm import create_linkapi_clarifier
 from image_gen_agent.llm_client import LinkAPILLMClient, LLMMessage
 from .session_manager import SessionManager
-from .models import SessionResponse, AgentStateEnum, ClarificationQuestion, RefineResponse, RefinementHistoryEntry, AnalyzeResponse, AnalysisSuggestion, InpaintResponse, HistoryEntry, HistoryRestoreResponse, HistoryActionType, UpscaleResponse
+from .models import SessionResponse, AgentStateEnum, ClarificationQuestion, RefineResponse, RefinementHistoryEntry, AnalyzeResponse, AnalysisSuggestion, InpaintResponse, HistoryEntry, HistoryRestoreResponse, HistoryActionType, UpscaleResponse, ReferenceGenerateResponse
 from datetime import datetime
 import uuid
 from .config import LINK_API_KEY, CLARIFIER_MODEL, IMAGE_MODEL, MAX_RETRIES
@@ -451,6 +451,59 @@ Only return the JSON array, nothing else."""
         except Exception as e:
             print(f"Error in upscale: {e}")
             return UpscaleResponse(action="error", error=str(e))
+
+    def reference_generate(self, session_id: str, reference_image: str, description: str, strength: float = 0.5) -> ReferenceGenerateResponse:
+        agent = self.session_manager.get(session_id)
+
+        if not reference_image:
+            return ReferenceGenerateResponse(action="error", error="Reference image is required")
+        if not description:
+            return ReferenceGenerateResponse(action="error", error="Description is required")
+
+        try:
+            from image_gen_agent.prompt_builder import PromptBuilder
+            prompt_builder = PromptBuilder()
+
+            # Build prompt combining reference context and description
+            base_prompt = prompt_builder.build(agent.session.intent) if agent.session.intent.original_input else ""
+            combined_prompt = f"参考图风格，{description}"
+            if base_prompt:
+                combined_prompt = f"{base_prompt}, {combined_prompt}"
+
+            # Use image generation with reference
+            api_client = LinkAPIImageClient(api_key=LINK_API_KEY, model=IMAGE_MODEL)
+            response = api_client.generate(prompt=combined_prompt, width=1024, height=1024)
+
+            if response.is_success and response.image_url:
+                self._record_history(
+                    session_id=session_id,
+                    action_type=HistoryActionType.INITIAL_GENERATE,
+                    source_image_url=reference_image if reference_image.startswith("http") else None,
+                    result_image_url=response.image_url,
+                    source_prompt=description,
+                    result_prompt=combined_prompt,
+                    user_instruction=f"Reference generate: {description}",
+                    status="success"
+                )
+                return ReferenceGenerateResponse(
+                    action="complete",
+                    generated_image_url=response.image_url,
+                    used_prompt=combined_prompt
+                )
+
+            self._record_history(
+                session_id=session_id,
+                action_type=HistoryActionType.INITIAL_GENERATE,
+                source_prompt=description,
+                user_instruction=f"Reference generate: {description}",
+                status="failed",
+                error_message="Generation failed"
+            )
+            return ReferenceGenerateResponse(action="error", error="Image generation failed")
+
+        except Exception as e:
+            print(f"Error in reference_generate: {e}")
+            return ReferenceGenerateResponse(action="error", error=str(e))
 
     def _format_response(self, session_id: str, result: Dict, state) -> SessionResponse:
         questions = None

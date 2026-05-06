@@ -184,3 +184,16 @@ class UpscaleResponse(BaseModel):
     original_size: Optional[str] = None
     new_size: Optional[str] = None
     error: Optional[str] = None
+
+
+class ReferenceGenerateRequest(BaseModel):
+    reference_image: str  # base64 or URL
+    description: str
+    reference_strength: float = 0.5  # 0.0-1.0
+
+
+class ReferenceGenerateResponse(BaseModel):
+    action: str
+    generated_image_url: Optional[str] = None
+    used_prompt: Optional[str] = None
+    error: Optional[str] = None

@@ -1,6 +1,6 @@
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
-from .models import ProcessInputRequest, ClarifyRequest, ModifyRequest, SessionResponse, VariantsResponse, VariantImage, BatchGenerateResponse, RemixResponse, RemixStyleOption, StyleTransferRequest, StyleTransferResponse, RefineRequest, RefineResponse, AnalyzeResponse, InpaintRequest, InpaintResponse, HistoryEntry, HistoryListResponse, HistoryRestoreResponse, HistoryActionType, CapabilitiesResponse, CapabilityInfo, CapabilityStatus, UpscaleRequest, UpscaleResponse
+from .models import ProcessInputRequest, ClarifyRequest, ModifyRequest, SessionResponse, VariantsResponse, VariantImage, BatchGenerateResponse, RemixResponse, RemixStyleOption, StyleTransferRequest, StyleTransferResponse, RefineRequest, RefineResponse, AnalyzeResponse, InpaintRequest, InpaintResponse, HistoryEntry, HistoryListResponse, HistoryRestoreResponse, HistoryActionType, CapabilitiesResponse, CapabilityInfo, CapabilityStatus, UpscaleRequest, UpscaleResponse, ReferenceGenerateRequest, ReferenceGenerateResponse
 from .agent_service import AgentService
 from .question_pool import get_question_pool, PoolEntry
 from .config import LINK_API_KEY
@@ -348,6 +348,25 @@ async def upscale_image(session_id: str, request: UpscaleRequest):
         raise HTTPException(status_code=404, detail=str(e))
     except Exception as e:
         print(f"Error in upscale: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@app.post("/api/sessions/{session_id}/reference-generate", response_model=ReferenceGenerateResponse)
+async def reference_generate(session_id: str, request: ReferenceGenerateRequest):
+    """Generate a new image guided by a reference image."""
+    try:
+        result = agent_service.reference_generate(
+            session_id, request.reference_image, request.description, request.reference_strength
+        )
+        if result.action == "error":
+            raise HTTPException(status_code=400, detail=result.error)
+        return result
+    except HTTPException:
+        raise
+    except ValueError as e:
+        raise HTTPException(status_code=404, detail=str(e))
+    except Exception as e:
+        print(f"Error in reference-generate: {e}")
         raise HTTPException(status_code=500, detail=str(e))
 
 

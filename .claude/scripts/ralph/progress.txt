@@ -380,3 +380,21 @@ Started: Fri May  1 01:25:57 CST 2026
   - upscaleResult holds preview until user confirms or cancels
   - 2x = 2048x2048, 4x = 4096x4096 (from 1024x1024 base)
 ---
+
+## [2026-05-06] - US-051
+- Added ReferenceGenerateRequest and ReferenceGenerateResponse models
+- Added reference_generate method to AgentService
+- Combines reference image context with user description for generation
+- Uses LinkAPI image generation with combined prompt
+- Returns generated_image_url and used_prompt
+- Records to session history on success/failure
+- Added POST /api/sessions/{id}/reference-generate endpoint
+- Files changed:
+  - backend/models.py (added ReferenceGenerateRequest, ReferenceGenerateResponse)
+  - backend/agent_service.py (added reference_generate method)
+  - backend/main.py (added /reference-generate endpoint)
+- **Learnings for future iterations:**
+  - Reference image can be base64 or URL
+  - Strength parameter reserved for future use (currently not used in generation)
+  - Combined prompt format: "参考图风格，{description}"
+---
