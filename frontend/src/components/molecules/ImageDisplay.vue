@@ -690,7 +690,7 @@ async function downloadImage() {
 }
 
 .title {
-  font-size: var(--typography-textStyles-h4-fontSize);
+  font-size: 12px;
   font-weight: var(--typography-textStyles-h4-fontWeight);
   color: var(--colors-neutral-900);
   margin: 0;
@@ -772,6 +772,30 @@ async function downloadImage() {
   cursor: pointer;
   transition: all var(--animation-duration-fast) var(--animation-easing-smooth);
   color: var(--colors-neutral-600);
+  position: relative;
+}
+
+.icon-btn::after {
+  content: attr(title);
+  position: absolute;
+  bottom: calc(100% + 6px);
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 4px 8px;
+  background: var(--colors-neutral-800);
+  color: oklch(1 0 0);
+  font-size: 12px;
+  line-height: 1.4;
+  white-space: nowrap;
+  border-radius: var(--borders-radius-sm);
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.15s ease;
+  z-index: 10;
+}
+
+.icon-btn:hover::after {
+  opacity: 1;
 }
 
 .icon-btn:hover {

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, defineAsyncComponent, onMounted } from 'vue'
+import { ref, computed, defineAsyncComponent, onMounted } from 'vue'
 import { useAgent } from '../../composables/useAgent'
 import { useRateLimit } from '../../composables/useRateLimit'
 import { useKeyboardShortcuts } from '../../composables/useKeyboardShortcuts'
@@ -19,7 +19,7 @@ const ImageCompare = defineAsyncComponent(() => import('../molecules/ImageCompar
 const ImageEditor = defineAsyncComponent(() => import('../molecules/ImageEditor.vue'))
 import type { HistoryItem } from '../../types'
 
-const { state, variants, showVariants, isGeneratingVariants, batchImageUrls, isBatchGenerating, previousImageUrl, remixOptions, showRemix, styleOptions, showStyleTransfer, refinementMessages, isRefining, analysisSuggestions, isAnalyzing, showAnalysis, isInpainting, showInpaintEditor, isUpscaling, showUpscalePanel, upscaleResult, isReferenceGenerating, showReferencePanel, referenceResult, isRemovingBackground, showBackgroundPanel, backgroundRemovedUrl, backgroundReplacedUrl, unifiedHistory, isLoadingHistory, operationError, lastFailedOperation, submitInput, submitClarification, retryClarification, generateVariants, selectVariant, closeVariants, generateBatch, selectBatchImage, closeBatchView, generateRemix, selectRemixOption, closeRemix, openStyleTransfer, applyStyleTransfer, closeStyleTransfer, refine, analyzeImage, applyAnalysisSuggestion, closeAnalysis, inpaint, openInpaintEditor, closeInpaintEditor, upscale, openUpscalePanel, closeUpscalePanel, applyUpscaleResult, referenceGenerate, openReferencePanel, closeReferencePanel, applyReferenceResult, removeBackground, replaceBackground, openBackgroundPanel, closeBackgroundPanel, applyBackgroundResult, reset, selectFromHistory, loadHistory, restoreFromHistory, retryLastOperation, resetToStable, clearOperationError } = useAgent()
+const { state, variants, showVariants, isGeneratingVariants, batchImageUrls, isBatchGenerating, previousImageUrl, remixOptions, showRemix, styleOptions, showStyleTransfer, refinementMessages, isRefining, analysisSuggestions, isAnalyzing, showAnalysis, isInpainting, showInpaintEditor, isUpscaling, showUpscalePanel, upscaleResult, isReferenceGenerating, showReferencePanel, referenceResult, isRemovingBackground, showBackgroundPanel, backgroundRemovedUrl, backgroundReplacedUrl, unifiedHistory, isLoadingHistory, operationError, lastFailedOperation, clarificationEnabled, submitInput, submitClarification, retryClarification, generateVariants, selectVariant, closeVariants, generateBatch, selectBatchImage, closeBatchView, generateRemix, selectRemixOption, closeRemix, openStyleTransfer, applyStyleTransfer, closeStyleTransfer, refine, analyzeImage, applyAnalysisSuggestion, closeAnalysis, inpaint, openInpaintEditor, closeInpaintEditor, upscale, openUpscalePanel, closeUpscalePanel, applyUpscaleResult, referenceGenerate, openReferencePanel, closeReferencePanel, applyReferenceResult, removeBackground, replaceBackground, openBackgroundPanel, closeBackgroundPanel, applyBackgroundResult, reset, selectFromHistory, loadHistory, restoreFromHistory, retryLastOperation, resetToStable, clearOperationError } = useAgent()
 const { isRateLimited, retryAfter } = useRateLimit()
 const { isImageGenerationAvailable, isImageEditingAvailable, isImageAnalysisAvailable, loadCapabilities } = useCapabilities()
 
@@ -98,6 +98,21 @@ const stepIcons: Record<string, string> = {
   GENERATING: '3',
   DONE: '4'
 }
+
+const visibleSteps = computed(() => {
+  return Object.entries(stepLabels).filter(([step]) => {
+    if (step === 'CLARIFYING') return clarificationEnabled.value
+    return true
+  })
+})
+
+const currentStepIndex = computed(() => {
+  return visibleSteps.value.findIndex(([step]) => step === state.flowState)
+})
+
+function getStepIndex(step: string): number {
+  return visibleSteps.value.findIndex(([s]) => s === step)
+}
 </script>
 
 <template>
@@ -141,16 +156,16 @@ const stepIcons: Record<string, string> = {
 
         <div v-if="state.flowState !== 'ERROR'" class="steps">
           <div
-            v-for="(label, step) in stepLabels"
+            v-for="([step, label]) in visibleSteps"
             :key="step"
             class="step"
             :class="{
               'step-active': state.flowState === step,
-              'step-completed': Object.keys(stepLabels).indexOf(state.flowState) > Object.keys(stepLabels).indexOf(step)
+              'step-completed': currentStepIndex > getStepIndex(step)
             }"
           >
             <div class="step-indicator">
-              <svg v-if="Object.keys(stepLabels).indexOf(state.flowState) > Object.keys(stepLabels).indexOf(step)" class="check-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3">
+              <svg v-if="currentStepIndex > getStepIndex(step)" class="check-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3">
                 <polyline points="20 6 9 17 4 12" />
               </svg>
               <span v-else class="step-number">{{ stepIcons[step] }}</span>
@@ -161,7 +176,7 @@ const stepIcons: Record<string, string> = {
             <div
               class="step-progress"
               :style="{
-                width: `${Math.max(0, (Object.keys(stepLabels).indexOf(state.flowState) / (Object.keys(stepLabels).length - 1)) * 100)}%`
+                width: `${Math.max(0, (currentStepIndex / (visibleSteps.length - 1)) * 100)}%`
               }"
             ></div>
           </div>
@@ -173,7 +188,7 @@ const stepIcons: Record<string, string> = {
           <TextInputForm
             v-if="state.flowState === 'INIT'"
             :is-loading="state.isLoading"
-            @submit="(text, neg) => submitInput(text, neg)"
+            @submit="(text, neg, enableClarification, imageSize, quality, batchCount) => submitInput(text, neg, { enableClarification, imageSize, quality, batchCount })"
           />
 
           <ClarificationForm

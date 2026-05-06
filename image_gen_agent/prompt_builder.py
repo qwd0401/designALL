@@ -25,6 +25,9 @@ class PromptBuilder:
         "best quality"
     ]
 
+    # 这些键是元数据，不应出现在正面提示词中
+    META_KEYS = {"user_negative_prompt", "image_size", "quality"}
+
     # 风格特定的增强词
     STYLE_ENHANCEMENTS: Dict[str, List[str]] = {
         "写实": ["photorealistic", "8k uhd", "professional photography"],
@@ -75,6 +78,14 @@ class PromptBuilder:
         # 添加氛围描述
         if intent.atmosphere:
             parts.append(self._translate_atmosphere(intent.atmosphere))
+
+        # 添加用户手动输入的细节描述（过滤掉元数据键）
+        if intent.details:
+            for key, value in intent.details.items():
+                if key in self.META_KEYS:
+                    continue
+                if value and str(value).strip():
+                    parts.append(str(value).strip())
 
         # 拼接基础提示词
         base_prompt = ", ".join(filter(None, parts))

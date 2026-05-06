@@ -10,10 +10,12 @@ __pycache__/
 .eggs/
 venv/
 env/
+*.pyc
 
 # Environment
 .env
 .env.local
+.env.*.local
 
 # IDE
 .vscode/
@@ -28,3 +30,26 @@ Thumbs.db
 # Build
 *.log
 npm-debug.log*
+
+# Test files
+backend/test_*.py
+test_*.py
+demo_*.py
+quickstart_*.py
+
+# Claude/AI assistant config
+.claude/
+.trae/
+
+# Project residual files
+cat.png
+image.py
+package.json
+package-lock.json
+
+# Coverage
+coverage/
+.nyc_output/
+
+# Docker volumes
+data/

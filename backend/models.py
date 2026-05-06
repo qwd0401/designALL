@@ -33,6 +33,9 @@ class SessionResponse(BaseModel):
 class ProcessInputRequest(BaseModel):
     text: str
     negative_prompt: Optional[str] = None
+    enable_clarification: bool = False
+    image_size: Optional[str] = "1792x1024"
+    quality: Optional[str] = "high"
 
 
 class ClarifyRequest(BaseModel):

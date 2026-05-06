@@ -13,12 +13,16 @@ const props = defineProps<{
 }>()
 
 const emit = defineEmits<{
-  submit: [text: string, negativePrompt?: string]
+  submit: [text: string, negativePrompt?: string, enableClarification?: boolean, imageSize?: string, quality?: string, batchCount?: number]
 }>()
 
 const input = ref('')
 const negativePrompt = ref('')
-const showAdvanced = ref(false)
+const showAdvanced = ref(true)
+const batchCount = ref(2)
+const enableClarification = ref(false)
+const imageSize = ref('1792x1024')
+const quality = ref('high')
 const { settings, setCustomStyle, toggleCustomStyle } = useSettings()
 
 const defaultPrompts = [
@@ -32,46 +36,6 @@ const examplePrompts = ref<string[]>(defaultPrompts)
 const suggestionsLoading = ref(false)
 const enhanceLoading = ref(false)
 const enhancedSuggestions = ref<string[]>([])
-
-interface PoolSuggestion {
-  question: string
-  dimension: string
-  options?: string[]
-}
-
-const poolSuggestions = ref<PoolSuggestion[]>([])
-const poolLoading = ref(false)
-
-const dimensionLabels: Record<string, string> = {
-  subject: '主体',
-  style: '风格',
-  mood: '氛围',
-  atmosphere: '氛围',
-  composition: '构图',
-  detail: '细节',
-  details: '细节',
-  general: '通用'
-}
-
-async function fetchPoolSuggestions() {
-  if (poolSuggestions.value.length > 0) return
-  poolLoading.value = true
-  try {
-    const result = await api.getRandomPoolQuestions(5)
-    if (result.entries?.length) poolSuggestions.value = result.entries
-  } catch {
-    // Silent fail - pool may be empty
-  } finally {
-    poolLoading.value = false
-  }
-}
-
-function usePoolSuggestion(suggestion: PoolSuggestion) {
-  input.value = suggestion.question
-}
-
-// Fetch pool suggestions on mount
-fetchPoolSuggestions()
 
 async function fetchSuggestions() {
   suggestionsLoading.value = true
@@ -87,7 +51,7 @@ const isValid = computed(() => input.value.trim().length > 0)
 
 async function handleSubmit() {
   if (!isValid.value || props.isLoading) return
-  emit('submit', input.value.trim(), negativePrompt.value.trim() || undefined)
+  emit('submit', input.value.trim(), negativePrompt.value.trim() || undefined, enableClarification.value, imageSize.value, quality.value, batchCount.value)
 }
 
 function useExample(prompt: string) {
@@ -157,6 +121,24 @@ async function handleEnhance() {
           </button>
         </div>
 
+        <!-- Clarification Toggle -->
+        <div class="clarification-toggle">
+          <div class="clarification-header">
+            <label class="option-label">
+              启用澄清
+              <span class="option-hint">生成前让 AI 询问细节以优化效果</span>
+            </label>
+            <button
+              type="button"
+              class="toggle-switch"
+              :class="{ active: enableClarification }"
+              @click="enableClarification = !enableClarification"
+            >
+              <span class="toggle-thumb" />
+            </button>
+          </div>
+        </div>
+
         <!-- Advanced Options -->
         <div class="advanced-toggle">
           <button
@@ -180,6 +162,63 @@ async function handleEnhance() {
 
         <TransitionWrapper v-if="showAdvanced" name="slide-up">
           <div class="advanced-options">
+            <div class="option-group">
+              <label class="option-label">图片尺寸</label>
+              <div class="size-options">
+                <button
+                  v-for="opt in [
+                    { value: '1792x1024', label: '16:9 横版' },
+                    { value: '1024x1024', label: '1:1 正方形' },
+                    { value: '1024x1792', label: '9:16 竖版' }
+                  ]"
+                  :key="opt.value"
+                  type="button"
+                  class="size-btn"
+                  :class="{ selected: imageSize === opt.value }"
+                  @click="imageSize = opt.value"
+                >
+                  {{ opt.label }}
+                </button>
+              </div>
+            </div>
+
+            <div class="option-group">
+              <label class="option-label">生成质量</label>
+              <div class="size-options">
+                <button
+                  v-for="opt in [
+                    { value: 'high', label: '高' },
+                    { value: 'auto', label: '自动' },
+                    { value: 'medium', label: '中' },
+                    { value: 'low', label: '低' }
+                  ]"
+                  :key="opt.value"
+                  type="button"
+                  class="size-btn"
+                  :class="{ selected: quality === opt.value }"
+                  @click="quality = opt.value"
+                >
+                  {{ opt.label }}
+                </button>
+              </div>
+            </div>
+
+            <div class="option-group">
+              <label class="option-label">生成数量</label>
+              <div class="size-options">
+                <button
+                  v-for="count in [1, 2, 4]"
+                  :key="count"
+                  type="button"
+                  class="size-btn"
+                  :class="{ selected: batchCount === count }"
+                  @click="batchCount = count"
+                >
+                  {{ count }} 张
+                </button>
+              </div>
+            </div>
+
             <div class="option-group">
               <label class="option-label">
                 反向提示词
@@ -229,30 +268,6 @@ async function handleEnhance() {
               @click="input = suggestion"
             >
               {{ suggestion.length > 20 ? suggestion.slice(0, 20) + '...' : suggestion }}
-            </button>
-          </div>
-        </div>
-
-        <div v-if="poolSuggestions.length > 0 && !input.trim()" class="pool-suggestions">
-          <div class="pool-header">
-            <span class="pool-label">推荐灵感：</span>
-            <button type="button" class="refresh-btn" :disabled="poolLoading" @click="poolSuggestions = []; fetchPoolSuggestions()" title="换一批">
-              <svg :class="{ spinning: poolLoading }" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <polyline points="23 4 23 10 17 10"/>
-                <path d="M20.49 15a9 9 0 11-2.12-9.36L23 10"/>
-              </svg>
-            </button>
-          </div>
-          <div class="pool-tags">
-            <button
-              v-for="(suggestion, index) in poolSuggestions"
-              :key="index"
-              type="button"
-              class="pool-tag"
-              @click="usePoolSuggestion(suggestion)"
-            >
-              <span class="pool-tag-dimension">{{ dimensionLabels[suggestion.dimension] || suggestion.dimension }}</span>
-              <span class="pool-tag-text">{{ suggestion.question.length > 20 ? suggestion.question.slice(0, 20) + '...' : suggestion.question }}</span>
             </button>
           </div>
         </div>
@@ -471,68 +486,6 @@ async function handleEnhance() {
   transform: scale(0.97);
 }
 
-.pool-suggestions {
-  display: flex;
-  flex-direction: column;
-  gap: var(--spacing-3);
-}
-
-.pool-header {
-  display: flex;
-  align-items: center;
-  gap: var(--spacing-2);
-}
-
-.pool-label {
-  font-size: var(--typography-fontSize-sm);
-  font-weight: 500;
-  color: var(--colors-neutral-600);
-}
-
-.pool-tags {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--spacing-2);
-}
-
-.pool-tag {
-  display: flex;
-  align-items: center;
-  gap: var(--spacing-2);
-  padding: var(--spacing-2) var(--spacing-3);
-  border: 1px solid oklch(0.558 0.166 277 / 0.25);
-  border-radius: var(--borders-radius-full);
-  background: oklch(0.558 0.166 277 / 0.05);
-  cursor: pointer;
-  transition: all var(--animation-duration-fast) var(--animation-easing-smooth);
-  font-family: var(--typography-fontFamily-sans);
-}
-
-.pool-tag:hover {
-  border-color: oklch(0.558 0.166 277);
-  background: oklch(0.558 0.166 277 / 0.1);
-  transform: translateY(-1px);
-  box-shadow: 0 4px 12px oklch(0.558 0.166 277 / 0.15);
-}
-
-.pool-tag:active {
-  transform: scale(0.97);
-}
-
-.pool-tag-dimension {
-  font-size: var(--typography-fontSize-xs);
-  font-weight: 600;
-  color: oklch(0.558 0.166 277);
-  background: oklch(0.558 0.166 277 / 0.1);
-  padding: 1px 6px;
-  border-radius: var(--borders-radius-sm);
-}
-
-.pool-tag-text {
-  font-size: var(--typography-fontSize-sm);
-  color: var(--colors-neutral-600);
-}
-
 .form-actions {
   display: flex;
   justify-content: flex-end;
@@ -600,6 +553,49 @@ async function handleEnhance() {
   background: oklch(0.558 0.166 277 / 0.03);
   border: 1px solid oklch(0.558 0.166 277 / 0.08);
   border-radius: var(--borders-radius-lg);
+}
+
+.clarification-toggle {
+  padding: var(--spacing-3) var(--spacing-4);
+  background: oklch(0.558 0.166 277 / 0.03);
+  border: 1px solid oklch(0.558 0.166 277 / 0.08);
+  border-radius: var(--borders-radius-lg);
+}
+
+.clarification-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.size-options {
+  display: flex;
+  gap: var(--spacing-2);
+  flex-wrap: wrap;
+}
+
+.size-btn {
+  padding: var(--spacing-2) var(--spacing-3);
+  border: 1px solid var(--colors-neutral-200);
+  border-radius: var(--borders-radius-md);
+  background: oklch(1 0 0 / 0.5);
+  font-size: var(--typography-fontSize-sm);
+  color: var(--colors-neutral-600);
+  cursor: pointer;
+  transition: all var(--animation-duration-fast);
+  font-family: var(--typography-fontFamily-sans);
+}
+
+.size-btn:hover {
+  border-color: oklch(0.558 0.166 277 / 0.4);
+  color: oklch(0.558 0.166 277);
+}
+
+.size-btn.selected {
+  border-color: oklch(0.558 0.166 277);
+  background: oklch(0.558 0.166 277 / 0.08);
+  color: oklch(0.558 0.166 277);
+  font-weight: 600;
 }
 
 .option-group {

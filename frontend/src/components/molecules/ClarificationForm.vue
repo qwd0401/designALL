@@ -13,7 +13,7 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   submit: [answers: Record<string, string>]
-  retry: []
+  retry: [answers: Record<string, string>]
 }>()
 
 const answers = ref<Record<string, string>>({})
@@ -21,18 +21,25 @@ const currentStep = ref(0)
 const manualInput = ref('')
 
 const allAnswered = computed(() => {
-  return props.questions.every(q => answers.value[q.dimension])
+  // Questions with options must be answered; free-text questions are optional
+  return props.questions
+    .filter(q => q.options?.length)
+    .every(q => answers.value[q.dimension])
 })
 
 // Reset manual input when step changes
 watch(currentStep, () => {
   const dim = props.questions[currentStep.value]?.dimension
-  manualInput.value = answers.value[dim] && !props.questions[currentStep.value]?.options?.includes(answers.value[dim]) ? answers.value[dim] : ''
+  const currentAnswer = answers.value[dim]
+  const isOptionAnswer = currentAnswer && props.questions[currentStep.value]?.options?.includes(currentAnswer)
+  manualInput.value = isOptionAnswer ? '' : (currentAnswer || '')
 })
 
 function onManualInput() {
   if (manualInput.value.trim()) {
     answers.value[currentQuestion.value.dimension] = manualInput.value.trim()
+  } else {
+    delete answers.value[currentQuestion.value.dimension]
   }
 }
 
@@ -55,6 +62,7 @@ const currentQuestion = computed(() => props.questions[currentStep.value])
 
 function handleSelect(value: string) {
   answers.value[currentQuestion.value.dimension] = value
+  manualInput.value = ''
 
   if (currentStep.value < props.questions.length - 1) {
     setTimeout(() => {
@@ -65,7 +73,11 @@ function handleSelect(value: string) {
 
 function handleSubmit() {
   if (!allAnswered.value || props.isLoading) return
-  emit('submit', { ...answers.value })
+  const filled: Record<string, string> = {}
+  for (const [k, v] of Object.entries(answers.value)) {
+    if (v?.trim()) filled[k] = v.trim()
+  }
+  emit('submit', filled)
 }
 
 function goToStep(index: number) {
@@ -109,7 +121,7 @@ function goToStep(index: number) {
                 <Badge v-if="currentQuestion.source === 'pool'" variant="success" size="sm">推荐</Badge>
               </div>
 
-              <div class="options">
+              <div v-if="currentQuestion.options?.length" class="options">
                 <button
                   v-for="option in currentQuestion.options"
                   :key="option"
@@ -127,16 +139,25 @@ function goToStep(index: number) {
                 </button>
               </div>
 
-              <div class="manual-input-section">
-                <span class="manual-input-label">或手动输入：</span>
-                <input
+              <div class="free-input-section">
+                <textarea
                   v-model="manualInput"
-                  type="text"
-                  class="manual-input-field"
-                  :placeholder="currentQuestion.options?.length ? '自定义回答...' : '请输入...'"
+                  class="free-input-field"
+                  :placeholder="currentQuestion.options?.length ? '都不满意？手动描述你想要的效果...' : '描述你想要的效果，如：金色阳光穿过森林、柔和光晕效果...'"
+                  rows="3"
                   @input="onManualInput"
-                  @keyup.enter="handleManualSubmit"
+                  @keyup.ctrl.enter="handleManualSubmit"
                 />
+                <Button
+                  type="button"
+                  variant="primary"
+                  size="sm"
+                  :disabled="!manualInput.trim()"
+                  class="free-input-submit"
+                  @click="handleManualSubmit"
+                >
+                  确认
+                </Button>
               </div>
             </div>
           </TransitionWrapper>
@@ -165,7 +186,7 @@ function goToStep(index: number) {
             size="md"
             :disabled="isLoading"
             class="retry-btn"
-            @click="emit('retry')"
+            @click="emit('retry', { ...answers })"
           >
             <span class="btn-content">
               <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -325,16 +346,16 @@ function goToStep(index: number) {
 }
 
 .options {
-  display: flex;
-  flex-direction: column;
-  gap: var(--spacing-3);
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: var(--spacing-2);
 }
 
 .option-btn {
   display: flex;
   align-items: center;
-  gap: var(--spacing-3);
-  padding: var(--spacing-4);
+  gap: var(--spacing-2);
+  padding: var(--spacing-3) var(--spacing-4);
   border: 2px solid var(--colors-neutral-200);
   border-radius: var(--borders-radius-md);
   background: oklch(1 0 0 / 0.5);
@@ -349,7 +370,7 @@ function goToStep(index: number) {
 .option-btn:hover {
   border-color: oklch(0.558 0.166 277 / 0.4);
   background: oklch(0.558 0.166 277 / 0.04);
-  transform: translateX(4px);
+  transform: translateY(-1px);
 }
 
 .option-btn.selected {
@@ -390,6 +411,41 @@ function goToStep(index: number) {
 
 .selected .option-text {
   color: oklch(0.558 0.166 277);
+}
+
+.free-input-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-3);
+  margin-top: var(--spacing-2);
+}
+
+.free-input-field {
+  width: 100%;
+  padding: var(--spacing-4);
+  border: 2px solid var(--colors-neutral-200);
+  border-radius: var(--borders-radius-md);
+  background: oklch(1 0 0 / 0.6);
+  font-size: var(--typography-fontSize-base);
+  color: var(--colors-neutral-700);
+  outline: none;
+  transition: all var(--animation-duration-fast);
+  font-family: var(--typography-fontFamily-sans);
+  resize: vertical;
+  min-height: 80px;
+}
+
+.free-input-field:focus {
+  border-color: oklch(0.558 0.166 277);
+  box-shadow: 0 0 0 3px oklch(0.558 0.166 277 / 0.12);
+}
+
+.free-input-field::placeholder {
+  color: var(--colors-neutral-400);
+}
+
+.free-input-submit {
+  align-self: flex-end;
 }
 
 .manual-input-section {

@@ -137,8 +137,9 @@ class ImageGenAgent:
         self._log(f"Processing clarification answers: {answers}")
 
         # 用回答更新意图信息
+        known_fields = {"subject", "style", "atmosphere", "composition"}
         for dimension, answer in answers.items():
-            if dimension in ["style", "atmosphere", "composition"]:
+            if dimension in known_fields and hasattr(self.session.intent, dimension):
                 setattr(self.session.intent, dimension, answer)
             else:
                 self.session.intent.details[dimension] = answer
@@ -183,7 +184,7 @@ class ImageGenAgent:
             "preview_prompt": preview_prompt
         }
 
-    def confirm_and_generate(self) -> Dict[str, Any]:
+    def confirm_and_generate(self, image_size: str = None, quality: str = None) -> Dict[str, Any]:
         """
         确认意图并触发生图
 
@@ -206,15 +207,20 @@ class ImageGenAgent:
             prompt = self.prompt_builder.build(self.session.intent)
             negative_prompt = self.prompt_builder.build_negative_prompt(self.session.intent)
 
+            # Use stored params if not explicitly provided
+            size = image_size or self.session.intent.details.get("image_size", "1792x1024")
+            gen_quality = quality or self.session.intent.details.get("quality", "high")
+
             self._log(f"Positive prompt: {prompt}")
             self._log(f"Negative prompt: {negative_prompt}")
+            self._log(f"Size: {size}, Quality: {gen_quality}")
 
             # 调用API生成图像
             response = self.api_client.generate(
                 prompt=prompt,
                 negative_prompt=negative_prompt,
-                width=512,
-                height=512
+                size=size,
+                quality=gen_quality,
             )
 
             if response.is_success:

@@ -1,3 +1,16 @@
+import os
+import json
+from pathlib import Path
+
+# Load .env before importing config
+_env_file = Path(__file__).resolve().parent.parent / ".env"
+if _env_file.exists():
+    for line in _env_file.read_text().splitlines():
+        line = line.strip()
+        if line and not line.startswith("#") and "=" in line:
+            k, _, v = line.partition("=")
+            os.environ.setdefault(k.strip(), v.strip())
+
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from .models import ProcessInputRequest, ClarifyRequest, ModifyRequest, SessionResponse, VariantsResponse, VariantImage, BatchGenerateResponse, RemixResponse, RemixStyleOption, StyleTransferRequest, StyleTransferResponse, RefineRequest, RefineResponse, AnalyzeResponse, InpaintRequest, InpaintResponse, HistoryEntry, HistoryListResponse, HistoryRestoreResponse, HistoryActionType, CapabilitiesResponse, CapabilityInfo, CapabilityStatus, UpscaleRequest, UpscaleResponse, ReferenceGenerateRequest, ReferenceGenerateResponse, RemoveBackgroundResponse, ReplaceBackgroundRequest, ReplaceBackgroundResponse
@@ -8,8 +21,6 @@ from .rate_limiter import RateLimitMiddleware
 from pydantic import BaseModel
 from typing import Dict, List
 from image_gen_agent.llm_client import LinkAPILLMClient, LLMMessage
-import json
-import os
 
 app = FastAPI(title="AI Image Generator API")
 
@@ -43,7 +54,11 @@ async def create_session():
 @app.post("/api/sessions/{session_id}/input", response_model=SessionResponse)
 async def process_input(session_id: str, request: ProcessInputRequest):
     try:
-        result = agent_service.process_input(session_id, request.text, request.negative_prompt)
+        result = agent_service.process_input(
+            session_id, request.text, request.negative_prompt,
+            enable_clarification=request.enable_clarification,
+            image_size=request.image_size, quality=request.quality
+        )
         return result
     except ValueError as e:
         raise HTTPException(status_code=404, detail=str(e))
@@ -597,14 +612,21 @@ SUGGESTIONS:
 
 @app.get("/api/prompts/suggestions")
 async def get_prompt_suggestions():
+    default_prompts = ["一只橘猫在窗台上晒太阳，印象派风格","未来城市的夜景，赛博朋克风格","一片樱花树林，新海诚动漫风格","一只可爱的柯基犬，穿着宇航服在月球上"]
+
+    # Try pool first
+    pool = get_question_pool()
+    pool_entries = pool.get_random(count=4)
+    if pool_entries:
+        return {"prompts": [e.question for e in pool_entries]}
+
+    # Try LLM
     llm = LinkAPILLMClient(api_key=LINK_API_KEY, max_tokens=200, temperature=1.2)
     system = "你是一个创意提示词助手。生成4个有趣的中文图像生成提示词，每行一个，用换行分隔。只返回提示词不要编号或任何解释。"
     messages = [LLMMessage(role="system", content=system), LLMMessage(role="user", content="给我4个创意图像生成提示词")]
-    default_prompts = ["一只橘猫在窗台上晒太阳，印象派风格","未来城市的夜景，赛博朋克风格","一片樱花树林，新海诚动漫风格","一只可爱的柯基犬，穿着宇航服在月球上"]
     try:
         resp = llm.chat(messages)
         lines = [l.strip() for l in resp.content.replace("\r", "").split("\n") if l.strip()]
-        # 去除编号前缀如 "1. " "1、" "- "
         import re
         clean = []
         for l in lines:

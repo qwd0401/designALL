@@ -1,13 +1,14 @@
 from typing import Dict, List
 from image_gen_agent import ImageGenAgent
+from image_gen_agent.state import AgentState
 from image_gen_agent.linkapi_image_client import LinkAPIImageClient
-from image_gen_agent.clarifier_with_llm import create_linkapi_clarifier
-from image_gen_agent.llm_client import LinkAPILLMClient, LLMMessage
+from image_gen_agent.clarifier_with_llm import LLMClarifier
+from image_gen_agent.llm_client import LLMClient
 from .session_manager import SessionManager
 from .models import SessionResponse, AgentStateEnum, ClarificationQuestion, RefineResponse, RefinementHistoryEntry, AnalyzeResponse, AnalysisSuggestion, InpaintResponse, HistoryEntry, HistoryRestoreResponse, HistoryActionType, UpscaleResponse, ReferenceGenerateResponse, RemoveBackgroundResponse, ReplaceBackgroundResponse
 from datetime import datetime
 import uuid
-from .config import LINK_API_KEY, CLARIFIER_MODEL, IMAGE_MODEL, MAX_RETRIES
+from .config import LINK_API_KEY, CLARIFIER_API_KEY, CLARIFIER_API_BASE_URL, CLARIFIER_MODEL, IMAGE_MODEL, MAX_RETRIES
 from .question_pool import get_question_pool
 import json
 import requests
@@ -126,7 +127,12 @@ class AgentService:
         )
 
     def create_session(self) -> str:
-        clarifier = create_linkapi_clarifier(api_key=LINK_API_KEY, model=CLARIFIER_MODEL, question_pool=get_question_pool())
+        llm_client = LLMClient(
+            api_key=CLARIFIER_API_KEY,
+            base_url=f"{CLARIFIER_API_BASE_URL}/v1",
+            model=CLARIFIER_MODEL
+        )
+        clarifier = LLMClarifier(llm_client=llm_client, question_pool=get_question_pool())
         api_client = LinkAPIImageClient(api_key=LINK_API_KEY, model=IMAGE_MODEL)
         agent = ImageGenAgent(
             api_client=api_client,
@@ -134,11 +140,23 @@ class AgentService:
         )
         return self.session_manager.create(agent)
 
-    def process_input(self, session_id: str, text: str, negative_prompt: str = None) -> SessionResponse:
+    def process_input(self, session_id: str, text: str, negative_prompt: str = None,
+                      enable_clarification: bool = False, image_size: str = "1792x1024",
+                      quality: str = "high") -> SessionResponse:
         agent = self.session_manager.get(session_id)
         if negative_prompt:
             agent.session.intent.details["user_negative_prompt"] = negative_prompt
+        # Store generation params for later use
+        agent.session.intent.details["image_size"] = image_size
+        agent.session.intent.details["quality"] = quality
+
         result = agent.process_user_input(text)
+
+        # If clarification is disabled, skip any clarification/confirmation and generate directly
+        if not enable_clarification and result.get("action") in ("clarify", "confirm"):
+            agent._set_state(AgentState.CONFIRMED)
+            return self.generate(session_id)
+
         return self._format_response(session_id, result, agent.session.state)
 
     def submit_clarification(self, session_id: str, answers: Dict[str, str]) -> SessionResponse:
@@ -363,18 +381,20 @@ Only return the JSON array, nothing else."""
 
     def generate(self, session_id: str) -> SessionResponse:
         agent = self.session_manager.get(session_id)
+        # Read stored generation params
+        image_size = agent.session.intent.details.get("image_size")
+        quality = agent.session.intent.details.get("quality")
         # Prepend user negative prompt to default if provided
         user_neg = agent.session.intent.details.get("user_negative_prompt")
         if user_neg:
             default_neg = agent.prompt_builder.build_negative_prompt(agent.session.intent)
             combined_neg = f"{user_neg}, {default_neg}" if default_neg else user_neg
-            # Monkey-patch the prompt_builder to return combined negative prompt
             original_build_neg = agent.prompt_builder.build_negative_prompt
             agent.prompt_builder.build_negative_prompt = lambda intent: combined_neg
-            result = agent.confirm_and_generate()
+            result = agent.confirm_and_generate(image_size=image_size, quality=quality)
             agent.prompt_builder.build_negative_prompt = original_build_neg
         else:
-            result = agent.confirm_and_generate()
+            result = agent.confirm_and_generate(image_size=image_size, quality=quality)
 
         # Record history
         from image_gen_agent.prompt_builder import PromptBuilder

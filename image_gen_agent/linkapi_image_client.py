@@ -31,7 +31,7 @@ class LinkAPIImageClient(BaseAPIClient):
     # 默认生图模型
     DEFAULT_MODEL = "gpt-image-2"
     # 默认输出尺寸
-    DEFAULT_SIZE = "1024x1024"
+    DEFAULT_SIZE = "1792x1024"
 
     # 支持的尺寸选项
     VALID_SIZES = {
@@ -107,6 +107,9 @@ class LinkAPIImageClient(BaseAPIClient):
         if size not in self.VALID_SIZES:
             size = self.DEFAULT_SIZE
 
+        # 确定质量
+        quality = kwargs.get("quality", "high")
+
         # 构造请求头
         headers = {
             "Authorization": f"Bearer {self.api_key}",
@@ -122,7 +125,9 @@ class LinkAPIImageClient(BaseAPIClient):
                     "role": "user",
                     "content": full_prompt
                 }
-            ]
+            ],
+            "size": size,
+            "quality": quality,
         }
 
         url = f"{self.API_BASE_URL}/v1/chat/completions"

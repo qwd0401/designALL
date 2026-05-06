@@ -53,6 +53,8 @@ const unifiedHistory = ref<HistoryEntry[]>([])
 const isLoadingHistory = ref(false)
 const operationError = ref<string | null>(null)
 const lastFailedOperation = ref<{ type: string; params: any } | null>(null)
+const clarificationEnabled = ref(false)
+const pendingBatchCount = ref(1)
 
 export interface UseAgentReturn {
   state: AgentState
@@ -79,9 +81,10 @@ export interface UseAgentReturn {
   isLoadingHistory: Ref<boolean>
   operationError: Ref<string | null>
   lastFailedOperation: Ref<{ type: string; params: any } | null>
-  submitInput: (text: string, negativePrompt?: string) => Promise<void>
+  clarificationEnabled: Ref<boolean>
+  submitInput: (text: string, negativePrompt?: string, options?: { enableClarification?: boolean; imageSize?: string; quality?: string; batchCount?: number }) => Promise<void>
   submitClarification: (answers: Record<string, string>) => Promise<void>
-  retryClarification: () => Promise<void>
+  retryClarification: (answers: Record<string, string>) => Promise<void>
   generateVariants: () => Promise<void>
   selectVariant: (variant: VariantImage) => void
   closeVariants: () => void
@@ -184,7 +187,10 @@ export function useAgent(): UseAgentReturn {
     }
   }
 
-  async function submitInput(text: string, negativePrompt?: string) {
+  async function submitInput(text: string, negativePrompt?: string, options?: { enableClarification?: boolean; imageSize?: string; quality?: string; batchCount?: number }) {
+    clarificationEnabled.value = options?.enableClarification === true
+    const batchCount = options?.batchCount || 1
+    pendingBatchCount.value = batchCount
     if (!state.sessionId) {
       await createSession()
     }
@@ -195,12 +201,18 @@ export function useAgent(): UseAgentReturn {
     const startTime = Date.now()
 
     try {
-      const result = await api.processInput(state.sessionId!, effectiveText, negativePrompt)
+      const result = await api.processInput(state.sessionId!, effectiveText, negativePrompt, options)
       if (result.questions?.length) {
         state.flowState = 'CLARIFYING'
         state.questions = result.questions
+      } else if (batchCount > 1) {
+        await generateBatch(batchCount)
+      } else if (result.image_url) {
+        const duration = Date.now() - startTime
+        state.flowState = 'DONE'
+        state.imageUrl = result.image_url
+        trackGeneration(duration, true)
       } else {
-        // 无需澄清，直接生成
         state.flowState = 'GENERATING'
         const genResult = await api.generate(state.sessionId!)
         const duration = Date.now() - startTime
@@ -208,12 +220,10 @@ export function useAgent(): UseAgentReturn {
         if (genResult.image_url) {
           state.flowState = 'DONE'
           state.imageUrl = genResult.image_url
-          // Track successful generation
           trackGeneration(duration, true)
         } else {
           state.error = genResult.error || 'Generation failed'
           state.flowState = 'ERROR'
-          // Track failed generation
           trackGeneration(duration, false)
         }
       }
@@ -232,13 +242,10 @@ export function useAgent(): UseAgentReturn {
     }
   }
 
-  async function retryClarification() {
-    if (!state.originalInput) return
-    // Reset to INIT and re-submit
-    state.flowState = 'INIT'
-    state.questions = []
+  async function retryClarification(answers: Record<string, string>) {
+    if (!state.sessionId || !Object.keys(answers).length) return
     state.error = null
-    await submitInput(state.originalInput)
+    await submitClarification(answers)
   }
 
   async function submitClarification(answers: Record<string, string>) {
@@ -246,22 +253,24 @@ export function useAgent(): UseAgentReturn {
     try {
       const result = await api.submitClarification(state.sessionId!, answers)
       state.previewPrompt = result.preview_prompt || ''
-      // 直接进入生成阶段，跳过确认
-      state.flowState = 'GENERATING'
-      const genResult = await api.generate(state.sessionId!)
-      if (genResult.image_url) {
-        state.flowState = 'DONE'
-        state.imageUrl = genResult.image_url
-        // Save to history
-        historyService.addItem({
-          prompt: state.previewPrompt || 'Generated image',
-          imageUrl: genResult.image_url,
-          parameters: {}
-        })
-        loadHistory()
+      if (pendingBatchCount.value > 1) {
+        await generateBatch(pendingBatchCount.value)
       } else {
-        state.error = genResult.error || 'Generation failed'
-        state.flowState = 'ERROR'
+        state.flowState = 'GENERATING'
+        const genResult = await api.generate(state.sessionId!)
+        if (genResult.image_url) {
+          state.flowState = 'DONE'
+          state.imageUrl = genResult.image_url
+          historyService.addItem({
+            prompt: state.previewPrompt || 'Generated image',
+            imageUrl: genResult.image_url,
+            parameters: {}
+          })
+          loadHistory()
+        } else {
+          state.error = genResult.error || 'Generation failed'
+          state.flowState = 'ERROR'
+        }
       }
     } catch (e) {
       if (handleRateLimit(e)) {
@@ -355,6 +364,7 @@ export function useAgent(): UseAgentReturn {
     variants.value = []
     showVariants.value = false
     isGeneratingVariants.value = false
+    clarificationEnabled.value = false
     clearPersistedSession()
   }
 
@@ -1018,6 +1028,7 @@ export function useAgent(): UseAgentReturn {
     isLoadingHistory,
     operationError,
     lastFailedOperation,
+    clarificationEnabled,
     loadHistory,
     restoreFromHistory,
     retryLastOperation,

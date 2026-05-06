@@ -76,11 +76,18 @@ export const api = {
     return res.json()
   },
 
-  async processInput(sessionId: string, text: string, negativePrompt?: string): Promise<SessionResponse> {
+  async processInput(sessionId: string, text: string, negativePrompt?: string,
+    options?: { enableClarification?: boolean; imageSize?: string; quality?: string }): Promise<SessionResponse> {
     const res = await fetch(`${API_BASE}/api/sessions/${sessionId}/input`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ text, negative_prompt: negativePrompt || undefined })
+      body: JSON.stringify({
+        text,
+        negative_prompt: negativePrompt || undefined,
+        enable_clarification: options?.enableClarification ?? false,
+        image_size: options?.imageSize || '1024x1024',
+        quality: options?.quality || 'auto'
+      })
     })
     return res.json()
   },

@@ -1,0 +1,146 @@
+[
+  {
+    "id": "1b90526c-3fe5-4db7-bcc4-95e090487d18",
+    "question": "一只橘猫在窗台上晒太阳，印象派风格",
+    "dimension": "subject",
+    "options": [],
+    "usage_count": 0,
+    "hit_count": 0,
+    "created_at": "2026-05-06T17:33:33.302242"
+  },
+  {
+    "id": "1d23c75f-2cb7-40d2-b877-d1d804379141",
+    "question": "未来城市的夜景，赛博朋克风格",
+    "dimension": "style",
+    "options": [],
+    "usage_count": 0,
+    "hit_count": 0,
+    "created_at": "2026-05-06T17:33:33.302259"
+  },
+  {
+    "id": "28a99410-7697-4a0e-88ee-486497a4e296",
+    "question": "一片樱花树林，新海诚动漫风格",
+    "dimension": "style",
+    "options": [],
+    "usage_count": 0,
+    "hit_count": 0,
+    "created_at": "2026-05-06T17:33:33.302265"
+  },
+  {
+    "id": "e987bccc-9943-4053-8d4a-5c1c231d578b",
+    "question": "一只可爱的柯基犬，穿着宇航服在月球上",
+    "dimension": "subject",
+    "options": [],
+    "usage_count": 0,
+    "hit_count": 0,
+    "created_at": "2026-05-06T17:33:33.302269"
+  },
+  {
+    "id": "8e15af61-8ee8-46bd-984a-c1ce461323c0",
+    "question": "水墨风格的山水画，云雾缭绕",
+    "dimension": "style",
+    "options": [],
+    "usage_count": 0,
+    "hit_count": 0,
+    "created_at": "2026-05-06T17:33:33.302273"
+  },
+  {
+    "id": "6ad72065-57f1-4400-9c64-c5607d9294e7",
+    "question": "一杯冒着热气的咖啡，温暖的室内光线",
+    "dimension": "subject",
+    "options": [],
+    "usage_count": 0,
+    "hit_count": 0,
+    "created_at": "2026-05-06T17:33:33.302277"
+  },
+  {
+    "id": "231b0c45-3922-41b6-b11f-8cab6b03b4b4",
+    "question": "星空下的薰衣草花海，梦幻氛围",
+    "dimension": "atmosphere",
+    "options": [],
+    "usage_count": 0,
+    "hit_count": 0,
+    "created_at": "2026-05-06T17:33:33.302280"
+  },
+  {
+    "id": "ec3925bd-994c-43c8-b888-a57c1e1bef91",
+    "question": "赛博朋克风格的东京街头，霓虹灯闪烁",
+    "dimension": "style",
+    "options": [],
+    "usage_count": 0,
+    "hit_count": 0,
+    "created_at": "2026-05-06T17:33:33.302284"
+  },
+  {
+    "id": "413535e5-ea4f-4b0a-a54c-e7133128fe61",
+    "question": "一只白色猫咪穿着和服，日式庭院背景",
+    "dimension": "subject",
+    "options": [],
+    "usage_count": 0,
+    "hit_count": 0,
+    "created_at": "2026-05-06T17:33:33.302289"
+  },
+  {
+    "id": "6ca711e0-0f9a-41ae-9e36-da722b392ea9",
+    "question": "清晨的湖面，薄雾弥漫，宁静构图",
+    "dimension": "composition",
+    "options": [],
+    "usage_count": 0,
+    "hit_count": 1,
+    "created_at": "2026-05-06T17:33:33.302293"
+  },
+  {
+    "id": "48283b9c-f20e-4972-986b-d19f5d5d511c",
+    "question": "微缩世界中的蘑菇村庄，移轴摄影风格",
+    "dimension": "style",
+    "options": [],
+    "usage_count": 0,
+    "hit_count": 0,
+    "created_at": "2026-05-06T17:33:33.302297"
+  },
+  {
+    "id": "0c02a605-a7c0-443c-a966-928686a8fbdf",
+    "question": "宇航员在火星表面种花，写实风格",
+    "dimension": "subject",
+    "options": [],
+    "usage_count": 0,
+    "hit_count": 0,
+    "created_at": "2026-05-06T17:33:33.302301"
+  },
+  {
+    "id": "f600563b-4944-470d-af89-e0203706a1a5",
+    "question": "水墨风格的桂林山水，留白构图",
+    "dimension": "composition",
+    "options": [],
+    "usage_count": 0,
+    "hit_count": 0,
+    "created_at": "2026-05-06T17:33:33.302304"
+  },
+  {
+    "id": "4e375629-3e00-4268-a1eb-7f39791f48db",
+    "question": "蒸汽朋克风格的飞行船，齿轮与铜管细节",
+    "dimension": "detail",
+    "options": [],
+    "usage_count": 0,
+    "hit_count": 0,
+    "created_at": "2026-05-06T17:33:33.302310"
+  },
+  {
+    "id": "1469e9d8-0356-49d7-925d-4c51d146736c",
+    "question": "日系动漫风格的樱花树下读书少女",
+    "dimension": "style",
+    "options": [],
+    "usage_count": 0,
+    "hit_count": 0,
+    "created_at": "2026-05-06T17:33:33.302313"
+  },
+  {
+    "id": "3289b3e5-2068-4bc3-bce1-d0af3bd7557c",
+    "question": "北极光下的冰岛教堂，长曝光摄影",
+    "dimension": "atmosphere",
+    "options": [],
+    "usage_count": 0,
+    "hit_count": 0,
+    "created_at": "2026-05-06T17:33:33.302317"
+  }
+]

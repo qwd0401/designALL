@@ -10,36 +10,46 @@ AI image generation agent with Vue 3 frontend and FastAPI backend. Uses LinkAPI 
 
 ### Backend (FastAPI)
 ```bash
-cd /Users/apple/Desktop/9901
 PYTHONPATH=. python3 -m uvicorn backend.main:app --reload --port 8001
 cd backend && pip install -r requirements.txt
+pytest backend/test_phase4.py          # run backend tests
+pytest backend/test_phase4.py -k "TestRefineEndpoint"  # single test class
 ```
 
 ### Frontend (Vue 3 + Vite)
 ```bash
-cd /Users/apple/Desktop/9901/frontend
+cd frontend
 npm install
-npm run dev        # http://localhost:5180
+npm run dev           # http://localhost:5180 (vite.config.ts)
 npm run build
 npm run typecheck
-npm test           # vitest run
-npm run test:watch # vitest watch mode
-npm run test:e2e   # playwright e2e tests
+npm test              # vitest run
+npm run test:watch    # vitest watch mode
+npm run test:coverage # vitest with coverage
+npm run test:e2e      # playwright e2e tests
+npx vitest run src/composables/__tests__/useAgent.test.ts  # single test file
+```
+
+Vitest config: globals enabled, jsdom environment, v8 coverage. Test files matched by `src/**/*.{test,spec}.{js,ts}`.
+
+### Docker
+```bash
+docker-compose up -d        # Frontend :80, Backend :8001, API docs :8001/docs
+docker-compose logs -f
+docker-compose down
 ```
 
 ### Ralph (Autonomous Execution)
 ```bash
-cd /Users/apple/Desktop/9901
-cat prd.json       # Check current story status
+cat prd.json    # Check current story status (pending/in_progress/done)
 ```
-Ralph reads `prd.json` and implements user stories autonomously. Each story has status `pending` / `in_progress` / `done`.
 
 ## Architecture
 
-### Layers
+### Backend
 ```
-backend/              FastAPI REST API (Python)
-  main.py             All endpoints, CORS config, rate limiter middleware
+backend/
+  main.py             All API endpoints, CORS config, rate limiter middleware
   agent_service.py    ImageGenAgent wrapper, history recording
   session_manager.py  Session lifecycle
   models.py           Pydantic request/response models
@@ -48,57 +58,16 @@ backend/              FastAPI REST API (Python)
   question_pool.py    Clarification question templates
   templates.json      Prompt templates
 
-image_gen_agent/      Core agent module (Python)
+image_gen_agent/      Core agent module
   agent.py            State machine: INIT→CLARIFYING→CONFIRMED→GENERATING→DONE
   state.py            SessionState dataclass, UserIntent, AgentState enum
   clarifier_with_llm.py  LLM-based intent clarification
   linkapi_image_client.py  Image generation via GPT-Image-2
   llm_client.py       Generic LLM API client
   prompt_builder.py   Prompt construction utilities
-  api_client.py       LinkAPI HTTP client
-  config.py           Agent-level config
-
-frontend/             Vue 3 SPA (TypeScript)
-  src/
-    components/
-      atoms/          Button, Card, Badge, Input, TextArea, Loading, TransitionWrapper, OfflineIndicator, LazyImage
-      molecules/      ImageDisplay, ClarificationForm, RefinementChat, InpaintEditor, ImageAnalysis, HistoryPanel, VariantGallery, BatchView, ImageCompare, ImageEditor, PromptAutocomplete, TemplatesGallery, KeyboardShortcutsHelp, ConfirmationView, ErrorView, GeneratingView, TextInputForm, HistoryView
-      organisms/      ImageGeneratorView (main orchestrator)
-    composables/      useAgent (main state), useCapabilities, useKeyboardShortcuts, useLazyImage, useRateLimit, useServiceWorker, useSessionPersistence
-    services/         api.ts, history.ts, settings.ts, analytics.ts
-    types/index.ts    TypeScript interfaces
-    tokens/tokens.css Design tokens (Indigo accent #6366F1, OKLCH color space)
+  api_client.py       LinkAPI HTTP client (extend BaseAPIClient for new image APIs)
+  config.py           Agent-level config (same env vars as backend/config.py)
 ```
-
-### Key API Endpoints
-| Method | Endpoint | Purpose |
-|--------|----------|---------|
-| POST | `/api/sessions` | Create session |
-| POST | `/api/sessions/{id}/input` | Process user text |
-| POST | `/api/sessions/{id}/clarify` | Submit clarification answers |
-| POST | `/api/sessions/{id}/generate` | Generate image |
-| POST | `/api/sessions/{id}/refine` | Iterative refinement via chat |
-| POST | `/api/sessions/{id}/inpaint` | Mask-based editing |
-| POST | `/api/sessions/{id}/analyze` | AI image analysis + suggestions |
-| POST | `/api/sessions/{id}/variants` | Generate style variants |
-| POST | `/api/sessions/{id}/generate-batch` | Batch generation |
-| POST | `/api/sessions/{id}/remix` | Style remixing |
-| POST | `/api/sessions/{id}/style-transfer` | Apply style to prompt |
-| GET | `/api/sessions/{id}/history` | Unified history timeline |
-| POST | `/api/sessions/{id}/history/{hid}/restore` | Restore to history point |
-| POST | `/api/sessions/{id}/upscale` | Upscale image (2x/4x) |
-| POST | `/api/sessions/{id}/reference-generate` | Reference-guided generation |
-| POST | `/api/sessions/{id}/remove-background` | Remove image background |
-| POST | `/api/sessions/{id}/replace-background` | Replace image background |
-| GET | `/api/capabilities` | Check external service availability |
-| POST | `/api/enhance-prompt` | LLM prompt enhancement |
-| GET | `/api/styles` | Available style presets |
-| GET | `/api/templates` | Template gallery |
-| GET | `/api/prompts/suggestions` | Prompt suggestions |
-| GET | `/api/question-pool` | Get question pool entries |
-| POST | `/api/question-pool` | Add question pool entry |
-| POST | `/api/question-pool/hit` | Record pool question hit |
-| GET | `/api/question-pool/random` | Get random pool suggestions |
 
 ### Agent State Machine
 ```
@@ -113,25 +82,50 @@ INIT → CLARIFYING → CONFIRMED → GENERATING → DONE
 - **DONE**: Image generated successfully
 - **ERROR**: Generation failed (includes retry logic)
 
-### Frontend Composables
-- **useAgent**: Main state machine — session creation, input processing, generation, refinement, inpainting, analysis, history
-- **useCapabilities**: Checks backend service availability, disables UI features when services down
-- **useKeyboardShortcuts**: Global keyboard shortcuts
-- **useRateLimit**: Client-side rate limiting
-- **useSessionPersistence**: LocalStorage session recovery
-- **useServiceWorker**: Offline support
+### Frontend
+```
+frontend/src/
+  components/         Atomic design: atoms/ → molecules/ → organisms/
+                      ImageGeneratorView is the main orchestrator
+  composables/        useAgent (main state machine), useCapabilities, useKeyboardShortcuts,
+                      useLazyImage, useRateLimit, useServiceWorker, useSessionPersistence
+  services/           api.ts (all API calls), history.ts, settings.ts, analytics.ts
+  types/index.ts      TypeScript interfaces
+  tokens/tokens.css   Design tokens (Indigo accent #6366F1, OKLCH color space)
+```
+
+**API base URL** (services/api.ts): In dev mode, calls go to `http://localhost:8001` directly. In production, relative URLs (`/api/...`) are used, relying on nginx reverse proxy. The `fetchWithRetry()` wrapper handles retries with exponential backoff on 5xx/429/network errors.
+
+### Test Patterns
+
+**Frontend (Vitest):**
+- `vi.mock()` at module level for API/history/settings dependencies
+- `vi.clearAllMocks()` / `vi.resetModules()` in `beforeEach`
+- `vi.mocked(api.method).mockResolvedValue(...)` for API call simulation
+- Manual `localStorage` mock via `Object.defineProperty(window, 'localStorage', ...)`
+- Dynamic `await import(...)` after `vi.resetModules()` for fresh module state
+
+**Backend (pytest):**
+- `fastapi.testclient.TestClient` for HTTP-level testing
+- `os.environ.setdefault('LINK_API_KEY', 'test-key')` before importing app
+- `@patch.object(AgentService, 'method')` for service-layer mocking
+- `@pytest.fixture(autouse=True)` to clear rate limiter state between tests
+- Tests create sessions first, then hit feature endpoints
 
 ## Configuration
 
-- **Clarification LLM**: gemini-3.1-flash-lite-preview-thinking-minimal via LinkAPI
-- **Image Generation**: GPT-Image-2 via LinkAPI
-- **Image Editing**: SeedEdit via LinkAPI
-- **Image Analysis**: GPT-4o multimodal via LinkAPI
-- **API Key**: `LINK_API_KEY` env var (backend/config.py)
-- **Rate Limiting**: Sliding window per IP, configurable per endpoint in rate_limiter.py
+| Env Var | Default | Purpose |
+|---------|---------|---------|
+| `LINK_API_KEY` | `""` | LinkAPI key (required) |
+| `CLARIFIER_MODEL` | `gemini-3.1-flash-lite-preview-thinking-minimal` | LLM for intent clarification |
+| `IMAGE_MODEL` | `gpt-image-2` | Image generation model |
+| `LINK_API_BASE_URL` | `https://api.linkapi.org` | LinkAPI base URL |
+| `MAX_RETRIES` | `3` | Max retry attempts |
+| `API_HOST` | `0.0.0.0` | Backend bind host |
+| `API_PORT` | `8001` | Backend bind port |
 
-## External Dependencies
+All external AI services (clarification, image generation, image editing via SeedEdit, image analysis via GPT-4o multimodal) are accessed through the LinkAPI proxy.
 
-- Python: fastapi, uvicorn, httpx, pydantic, websockets, requests
-- Frontend: Vue 3, Vite, TypeScript, Vitest, Playwright
-- All external AI services accessed via LinkAPI proxy (https://api.linkapi.org)
+## Deployment
+
+Three-stage Dockerfile: frontend-builder (node:20-alpine) → backend (python:3.11-slim) → combined (nginx + uvicorn on ports 80+8001). `docker-compose.yml` uses the combined target with volume mounts for hot-reload. Nginx proxies `/api/` to the backend and serves the SPA with immutable caching on static assets.
